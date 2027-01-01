@@ -8,6 +8,19 @@ export interface AudioDockOptions {
   onStateChange: () => void;
 }
 
+async function fetchSpotifyTitle(rawUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://open.spotify.com/oembed?url=${encodeURIComponent(rawUrl)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { title?: string };
+    return data.title?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   const dock = document.getElementById('audio-dock') as HTMLElement | null;
   const toggleBtn = document.getElementById('sound-toggle') as HTMLButtonElement | null;
@@ -26,6 +39,9 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   const spectrumCanvas = document.getElementById('audio-spectrum') as HTMLCanvasElement | null;
   const spectrumCtx = spectrumCanvas?.getContext('2d') ?? null;
 
+  let isDockOpen = false;
+  let hasAutoLoadedEmbed = false;
+
   const setStatus = (text: string) => {
     if (statusEl) statusEl.textContent = text;
   };
@@ -41,7 +57,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     const active = sound.isEnabled();
     const mode = sound.getMode();
     if (playPauseBtn) {
-      playPauseBtn.textContent = active ? 'Pause' : 'Play';
+      playPauseBtn.textContent = mode === 'embed' ? (active ? 'Pause Pulse' : 'Resume Pulse') : active ? 'Pause' : 'Play';
     }
     if (synthBtn) {
       synthBtn.classList.toggle('is-active', mode === 'synth' && active);
@@ -52,10 +68,10 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     opts.onStateChange();
   };
 
-  const loadLink = async (raw: string, persist = true) => {
+  const loadLink = async (raw: string, persist = true, silent = false) => {
     const parsed = parseMusicLink(raw);
     if (!parsed) {
-      showToast('Paste a Spotify, YouTube, SoundCloud, or direct .mp3/.wav URL');
+      if (!silent) showToast('Paste a Spotify, YouTube, SoundCloud, or direct .mp3/.wav URL');
       return;
     }
 
@@ -73,12 +89,14 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
         setStatus(
           res.fft
             ? `Live FFT Beat Sync · ${parsed.label}`
-            : `Playing (${parsed.label}) · Rhythm Pulse (host blocked CORS FFT)`
+            : `Playing (${parsed.label}) · Rhythm Pulse (CORS restricted FFT)`
         );
-        showToast(res.fft ? `Beat-reactive audio active: ${parsed.label}` : `Playing ${parsed.label}`);
+        if (!silent) {
+          showToast(res.fft ? `Beat-reactive audio active: ${parsed.label}` : `Playing ${parsed.label}`);
+        }
       } catch {
         setStatus('Could not stream that URL. Try a direct .mp3 or drop a local audio file.');
-        showToast('Could not play that direct URL');
+        if (!silent) showToast('Could not play that direct URL');
       }
       syncButtons();
       return;
@@ -86,37 +104,61 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
 
     // Spotify / YouTube / SoundCloud embed player
     if (parsed.embedUrl && embedSlot) {
-      const height = parsed.kind === 'spotify' ? '152' : parsed.kind === 'youtube' ? '180' : '120';
-      embedSlot.innerHTML = `<iframe
-        src="${parsed.embedUrl}"
-        width="100%"
-        height="${height}"
-        frameborder="0"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        loading="lazy"
-        style="border-radius: 10px; display: block;"
-        title="${parsed.label} player"
-      ></iframe>`;
+      const height = parsed.kind === 'spotify' ? 152 : parsed.kind === 'youtube' ? 190 : 120;
+      embedSlot.innerHTML = '';
+
+      const iframe = document.createElement('iframe');
+      iframe.src = parsed.embedUrl;
+      iframe.width = '100%';
+      iframe.height = String(height);
+      iframe.setAttribute('frameborder', '0');
+      iframe.setAttribute('allowfullscreen', '');
+      iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      iframe.style.border = '0';
+      iframe.style.borderRadius = '10px';
+      iframe.style.display = 'block';
+      iframe.style.width = '100%';
+      iframe.title = `${parsed.label} player`;
+      embedSlot.appendChild(iframe);
+
       embedSlot.hidden = false;
       sound.activateEmbedMode(parsed.label);
-      setStatus(`${parsed.label} · Rhythm Pulse (${sound.getBpm()} BPM — tap to sync beat)`);
-      showToast(`${parsed.label} loaded — tap BPM to match the beat`);
+      setStatus(
+        `${parsed.label} loaded — press ▶ inside player below · Tap BPM (${sound.getBpm()})`
+      );
+      if (!silent) {
+        showToast(`${parsed.label} ready — press ▶ inside the player`);
+      }
       syncButtons();
+
+      // Enrich status with real Spotify track/playlist title asynchronously
+      if (parsed.kind === 'spotify') {
+        const title = await fetchSpotifyTitle(parsed.rawUrl);
+        if (title && sound.getMode() === 'embed') {
+          setStatus(`♪ ${title} — press ▶ below · Tap BPM (${sound.getBpm()})`);
+        }
+      }
     }
   };
 
-  // Pre-fill saved link or cv.toml default link without auto-playing (respects browser autoplay policy)
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY) || opts.defaultUrl || '';
-    if (saved && urlInput) {
-      urlInput.value = saved;
+  // Pre-fill saved link or cv.toml default link
+  const initialUrl = (() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) || opts.defaultUrl || '';
+    } catch {
+      return opts.defaultUrl || '';
     }
-  } catch {}
+  })();
+
+  if (initialUrl && urlInput) {
+    urlInput.value = initialUrl;
+  }
 
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!urlInput) return;
-    void loadLink(urlInput.value, true);
+    hasAutoLoadedEmbed = true;
+    void loadLink(urlInput.value, true, false);
   });
 
   // Local audio file picker (.mp3 / .wav / .m4a / .ogg) -> guaranteed real-time FFT!
@@ -124,6 +166,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     const file = fileInput.files?.[0];
     if (!file) return;
     clearEmbed();
+    hasAutoLoadedEmbed = true;
     const blobUrl = URL.createObjectURL(file);
     try {
       await sound.playDirectUrl(blobUrl, file.name, true);
@@ -137,6 +180,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
 
   synthBtn?.addEventListener('click', () => {
     clearEmbed();
+    hasAutoLoadedEmbed = true;
     if (sound.getMode() === 'synth' && sound.isEnabled()) {
       sound.pause();
       setStatus('Ambient synth paused');
@@ -151,17 +195,18 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   playPauseBtn?.addEventListener('click', () => {
     if (sound.getMode() === 'off') {
       if (urlInput && urlInput.value.trim()) {
-        void loadLink(urlInput.value, true);
+        hasAutoLoadedEmbed = true;
+        void loadLink(urlInput.value, true, false);
         return;
       }
       sound.startSynth();
       setStatus('Live FFT Beat Sync · Ambient Synth Groove');
     } else if (sound.isEnabled()) {
       sound.pause();
-      setStatus('Audio paused');
+      setStatus(sound.getMode() === 'embed' ? 'Visual beat pulse paused' : 'Audio paused');
     } else {
       sound.resume();
-      setStatus(`Playing · ${sound.getLabel()}`);
+      setStatus(`Active · ${sound.getLabel()}`);
     }
     syncButtons();
   });
@@ -187,28 +232,40 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
 
   const open = () => {
     if (!dock) return;
-    dock.hidden = false;
+    isDockOpen = true;
+    dock.classList.add('is-open');
+    dock.setAttribute('aria-hidden', 'false');
     toggleBtn?.setAttribute('aria-expanded', 'true');
+
+    // Auto-mount default/saved Spotify/YouTube embed the first time user opens Music dock
+    if (!hasAutoLoadedEmbed && sound.getMode() === 'off' && urlInput?.value.trim()) {
+      const parsed = parseMusicLink(urlInput.value);
+      if (parsed && parsed.kind !== 'direct') {
+        hasAutoLoadedEmbed = true;
+        void loadLink(urlInput.value, false, true);
+      }
+    }
   };
 
   const close = () => {
     if (!dock) return;
-    dock.hidden = true;
+    isDockOpen = false;
+    // Keep dock mounted (visibility/opacity only) so Spotify/YouTube keeps playing in background!
+    dock.classList.remove('is-open');
+    dock.setAttribute('aria-hidden', 'true');
     toggleBtn?.setAttribute('aria-expanded', 'false');
   };
 
   const toggleOpen = () => {
-    if (!dock) return;
-    if (dock.hidden) open();
-    else close();
+    if (isDockOpen) close();
+    else open();
   };
 
   toggleBtn?.addEventListener('click', toggleOpen);
   closeBtn?.addEventListener('click', close);
 
-  // Close dock when clicking outside (except on toggle button)
   document.addEventListener('click', (e) => {
-    if (!dock || dock.hidden) return;
+    if (!isDockOpen || !dock) return;
     const t = e.target as Node;
     if (!dock.contains(t) && !toggleBtn?.contains(t)) {
       close();
@@ -216,12 +273,11 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dock && !dock.hidden) close();
+    if (e.key === 'Escape' && isDockOpen) close();
   });
 
-  // Render live 16-bar spectrum inside dock whenever open
   const drawSpectrum = (bars: number[]) => {
-    if (!spectrumCanvas || !spectrumCtx || !dock || dock.hidden) return;
+    if (!spectrumCanvas || !spectrumCtx || !isDockOpen) return;
     const w = spectrumCanvas.width;
     const h = spectrumCanvas.height;
     spectrumCtx.clearRect(0, 0, w, h);
@@ -255,6 +311,6 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     close,
     toggleOpen,
     drawSpectrum,
-    isOpen: () => Boolean(dock && !dock.hidden),
+    isOpen: () => isDockOpen,
   };
 }

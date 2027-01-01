@@ -2158,19 +2158,44 @@ html[data-theme='light'] .stack-card::after {
   bottom: 20px;
   right: 20px;
   z-index: 180;
-  width: min(376px, calc(100vw - 24px));
+  width: min(384px, calc(100vw - 24px));
   max-height: calc(100vh - 104px);
   overflow-y: auto;
   padding: 16px 18px;
   border-radius: var(--radius-md);
-  background: var(--bg-elevated-strong);
+  /* Solid non-blurred surface avoids Chromium fixed+backdrop-filter iframe offset bug */
+  background: #08110e;
   border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 var(--specular-top);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 var(--specular-top);
   display: flex;
   flex-direction: column;
   gap: 11px;
+  cursor: auto !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(14px);
+  transition: opacity 0.24s ease, transform 0.28s var(--ease-out-expo), visibility 0.24s ease;
+}
+
+.audio-dock * {
+  cursor: auto !important;
+}
+
+.audio-dock button,
+.audio-dock label {
+  cursor: pointer !important;
+}
+
+html[data-theme='light'] .audio-dock {
+  background: #faf9f6;
+}
+
+.audio-dock.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 .audio-dock-head {
@@ -2321,7 +2346,8 @@ html[data-theme='light'] .stack-card::after {
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  background: #0a120f;
+  background: #121212;
+  min-height: 120px;
 }
 
 /* --------------------------------------------------------------------------

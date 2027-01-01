@@ -316,4 +316,4 @@ url = "#education"
 # Optional default song or playlist link for the beat-reactive Audio Dock
 # Supports Spotify track/playlist, YouTube video/playlist, SoundCloud, or direct .mp3/.wav URLs
 [audio]
-default_url = ""
+default_url = "https://open.spotify.com/track/7jF5V0KISfBLyVO5eF4D1w?si=1cbaca94eaaf42f8"

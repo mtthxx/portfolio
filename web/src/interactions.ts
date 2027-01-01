@@ -80,6 +80,14 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
           dot.classList.add('is-visible');
           ring.classList.add('is-visible');
         }
+        const inAudioDock = Boolean((e.target as HTMLElement | null)?.closest('.audio-dock'));
+        if (inAudioDock) {
+          dot.classList.remove('is-visible');
+          ring.classList.remove('is-visible');
+          return;
+        }
+        dot.classList.add('is-visible');
+        ring.classList.add('is-visible');
         dot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
 
         const cursorTarget = (e.target as HTMLElement | null)?.closest<HTMLElement>(
