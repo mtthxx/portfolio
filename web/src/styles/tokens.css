@@ -22,9 +22,9 @@
 
   /* Obsidian Emerald + Champagne Gold (Dark Theme) */
   --bg-base: #050807;
-  --bg-elevated: rgba(9, 15, 13, 0.72);
-  --bg-elevated-strong: rgba(10, 17, 15, 0.88);
-  --bg-card-hover: rgba(14, 24, 20, 0.84);
+  --bg-elevated: rgba(9, 15, 13, 0.80);
+  --bg-elevated-strong: rgba(8, 14, 12, 0.88);
+  --bg-card-hover: rgba(12, 22, 18, 0.94);
   --bg-pill: rgba(255, 255, 255, 0.055);
   --bg-pill-hover: rgba(255, 255, 255, 0.11);
 
@@ -66,9 +66,9 @@
 html[data-theme='light'] {
   /* Archival Paper + Deep Forest Emerald Green (Light Theme) */
   --bg-base: #f5f3ee;
-  --bg-elevated: rgba(255, 255, 255, 0.78);
-  --bg-elevated-strong: rgba(255, 255, 255, 0.92);
-  --bg-card-hover: rgba(255, 255, 255, 0.92);
+  --bg-elevated: rgba(255, 255, 255, 0.86);
+  --bg-elevated-strong: rgba(255, 255, 255, 0.94);
+  --bg-card-hover: rgba(255, 255, 255, 0.98);
   --bg-pill: rgba(12, 26, 20, 0.055);
   --bg-pill-hover: rgba(12, 26, 20, 0.105);
 

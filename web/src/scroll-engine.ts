@@ -1,12 +1,9 @@
 /**
- * Zero-Lag Native Scroll Choreographer:
- * - Preserves 100% native OS/trackpad 120Hz momentum scrolling (zero wheel hijacking!)
- * - Caches all section geometry on resize -> ZERO per-frame DOM layout thrashing!
- * - Drives all 4 scroll setpieces cleanly using GPU-composited transforms only:
- *   1. Hero kinetic split typography scrub
- *   2. Word-by-word scrubbed manifesto lighting
- *   3. Sticky stacking 3D depth experience cards
- *   4. Pinned horizontal project showcase filmstrip + live 3D cluster focus
+ * Ultra-Smooth Native Scroll Choreographer:
+ * - Zero wheel hijacking (native 120Hz OS/trackpad inertia preserved)
+ * - Zero per-frame DOM layout reads (all geometry cached on resize)
+ * - Dirty-checked DOM writes (skips mutations when values haven't changed)
+ * - Pure translate3d on the horizontal project track (no skewX blur re-rasterization!)
  */
 
 export interface ScrollSceneMeta {
@@ -44,6 +41,16 @@ export class ScrollChoreographer {
   private lastActiveCluster = -1;
   private userHoveringProject = false;
   private dirty = true;
+
+  // Dirty-check caches to eliminate redundant style/class writes
+  private lastHeroP = -1;
+  private lastLitCount = -1;
+  private lastManifestoPct = -1;
+  private lastActiveProjIdx = -1;
+  private lastProjTx = -99999;
+  private lastProjProg = -1;
+  private lastStackScales: number[] = [];
+
   private cache: CachedLayout = {
     vh: 900,
     vw: 1440,
@@ -93,6 +100,7 @@ export class ScrollChoreographer {
     this.expCards = Array.from(document.querySelectorAll<HTMLElement>('.stack-card'));
     const expTops = this.expCards.map((c) => c.offsetTop);
     const expHeights = this.expCards.map((c) => Math.max(c.offsetHeight, 1));
+    this.lastStackScales = this.expCards.map(() => -1);
 
     const projects = document.getElementById('projects');
     this.projectsTrack = document.getElementById('projects-h-track');
@@ -125,6 +133,14 @@ export class ScrollChoreographer {
       expHeights,
       sceneAnchors,
     };
+
+    // Reset dirty caches so the next tick paints fresh values
+    this.lastHeroP = -1;
+    this.lastLitCount = -1;
+    this.lastManifestoPct = -1;
+    this.lastActiveProjIdx = -1;
+    this.lastProjTx = -99999;
+    this.lastProjProg = -1;
     this.dirty = true;
   };
 
@@ -145,7 +161,6 @@ export class ScrollChoreographer {
       ro.observe(document.body);
     }
 
-    // Re-measure after fonts settle
     document.fonts?.ready.then(() => this.refreshLayout());
 
     this.rafId = requestAnimationFrame(this.tick);
@@ -162,7 +177,7 @@ export class ScrollChoreographer {
 
     const normVel = Math.max(-1, Math.min(1, rawVel / 48));
     this.smoothVel += (normVel - this.smoothVel) * 0.22;
-    if (Math.abs(this.smoothVel) < 0.002 && rawVel === 0) {
+    if (Math.abs(this.smoothVel) < 0.005 && rawVel === 0) {
       this.smoothVel = 0;
     }
 
@@ -183,34 +198,33 @@ export class ScrollChoreographer {
 
   private updateHeroScrub(y: number, quickScan: boolean): void {
     if (!this.heroEl) return;
-    if (quickScan) {
-      this.heroEl.style.setProperty('--hero-scrub', '0');
-      return;
-    }
-    const p = Math.max(0, Math.min(1, y / (this.cache.vh * 0.92)));
-    this.heroEl.style.setProperty('--hero-scrub', p.toFixed(4));
+    const p = quickScan ? 0 : Math.max(0, Math.min(1, y / (this.cache.vh * 0.92)));
+    const rounded = Math.round(p * 500) / 500;
+    if (rounded === this.lastHeroP) return;
+    this.lastHeroP = rounded;
+    this.heroEl.style.setProperty('--hero-scrub', rounded.toFixed(3));
   }
 
   private updateManifestoScrub(y: number, quickScan: boolean): void {
     const words = this.manifestoWords;
     if (words.length === 0) return;
 
-    if (quickScan) {
-      for (let i = 0; i < words.length; i++) words[i].classList.add('is-lit');
-      if (this.manifestoPctEl) this.manifestoPctEl.textContent = '100%';
-      return;
+    const progress = quickScan
+      ? 1
+      : Math.max(0, Math.min(1, (y - this.cache.manifestoTop) / this.cache.manifestoSpan));
+    const litCount = quickScan ? words.length : Math.floor(progress * (words.length + 1));
+
+    if (litCount !== this.lastLitCount) {
+      this.lastLitCount = litCount;
+      for (let i = 0; i < words.length; i++) {
+        words[i].classList.toggle('is-lit', i < litCount);
+      }
     }
 
-    const progress = Math.max(
-      0,
-      Math.min(1, (y - this.cache.manifestoTop) / this.cache.manifestoSpan)
-    );
-    const litCount = Math.floor(progress * (words.length + 1));
-    for (let i = 0; i < words.length; i++) {
-      words[i].classList.toggle('is-lit', i < litCount);
-    }
-    if (this.manifestoPctEl) {
-      this.manifestoPctEl.textContent = `${String(Math.round(progress * 100)).padStart(2, '0')}%`;
+    const pct = Math.round(progress * 100);
+    if (pct !== this.lastManifestoPct && this.manifestoPctEl) {
+      this.lastManifestoPct = pct;
+      this.manifestoPctEl.textContent = `${String(pct).padStart(2, '0')}%`;
     }
   }
 
@@ -219,28 +233,37 @@ export class ScrollChoreographer {
     if (cards.length === 0) return;
     if (quickScan || this.cache.vw <= 900) {
       for (let i = 0; i < cards.length; i++) {
-        cards[i].style.setProperty('--stack-scale', '1');
-        cards[i].style.setProperty('--stack-dim', '0');
+        if (this.lastStackScales[i] !== 1) {
+          this.lastStackScales[i] = 1;
+          cards[i].style.setProperty('--stack-scale', '1');
+          cards[i].style.setProperty('--stack-dim', '0');
+        }
       }
       return;
     }
 
     for (let i = 0; i < cards.length; i++) {
-      if (i === cards.length - 1) {
-        cards[i].style.setProperty('--stack-scale', '1');
-        cards[i].style.setProperty('--stack-dim', '0');
-        continue;
+      let scale = 1;
+      let dim = 0;
+      if (i < cards.length - 1) {
+        const stickyY = 88 + i * 26;
+        const nextStickyY = 88 + (i + 1) * 26;
+        const cardBottom =
+          Math.max(this.cache.expTops[i] - y, stickyY) + this.cache.expHeights[i];
+        const nextTop = Math.max(this.cache.expTops[i + 1] - y, nextStickyY);
+        const overlap = Math.max(
+          0,
+          Math.min(1, (cardBottom - nextTop) / Math.max(this.cache.expHeights[i] * 0.72, 1))
+        );
+        scale = Math.round((1 - overlap * 0.055) * 1000) / 1000;
+        dim = Math.round(overlap * 34) / 100;
       }
-      const stickyY = 88 + i * 26;
-      const nextStickyY = 88 + (i + 1) * 26;
-      const cardBottom = Math.max(this.cache.expTops[i] - y, stickyY) + this.cache.expHeights[i];
-      const nextTop = Math.max(this.cache.expTops[i + 1] - y, nextStickyY);
-      const overlap = Math.max(
-        0,
-        Math.min(1, (cardBottom - nextTop) / Math.max(this.cache.expHeights[i] * 0.72, 1))
-      );
-      cards[i].style.setProperty('--stack-scale', (1 - overlap * 0.055).toFixed(4));
-      cards[i].style.setProperty('--stack-dim', (overlap * 0.34).toFixed(4));
+
+      if (this.lastStackScales[i] !== scale) {
+        this.lastStackScales[i] = scale;
+        cards[i].style.setProperty('--stack-scale', scale.toFixed(3));
+        cards[i].style.setProperty('--stack-dim', dim.toFixed(2));
+      }
     }
   }
 
@@ -249,7 +272,10 @@ export class ScrollChoreographer {
 
     const isHorizontal = !quickScan && this.cache.vw > 960;
     if (!isHorizontal) {
-      this.projectsTrack.style.transform = '';
+      if (this.lastProjTx !== 0) {
+        this.lastProjTx = 0;
+        this.projectsTrack.style.transform = '';
+      }
       return;
     }
 
@@ -257,24 +283,32 @@ export class ScrollChoreographer {
       0,
       Math.min(1, (y - this.cache.projectsTop) / this.cache.projectsSpan)
     );
-    const tx = -progress * this.cache.projectsMaxShift;
-    const skew = Math.max(-3.6, Math.min(3.6, -this.smoothVel * 3.4));
-    this.projectsTrack.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) skewX(${skew.toFixed(2)}deg)`;
+    const tx = Math.round(-progress * this.cache.projectsMaxShift * 2) / 2;
 
-    if (this.projectsBarFill) {
-      this.projectsBarFill.style.transform = `scaleX(${Math.max(0.08, progress).toFixed(4)})`;
+    if (tx !== this.lastProjTx) {
+      this.lastProjTx = tx;
+      // Pure translate3d stays 100% on the GPU compositor thread — zero blur/skew stutter!
+      this.projectsTrack.style.transform = `translate3d(${tx}px, 0, 0)`;
+    }
+
+    const barScale = Math.round(Math.max(0.08, progress) * 200) / 200;
+    if (barScale !== this.lastProjProg && this.projectsBarFill) {
+      this.lastProjProg = barScale;
+      this.projectsBarFill.style.transform = `scaleX(${barScale})`;
     }
 
     const cards = this.projectCards;
     const count = Math.max(1, cards.length);
     const activeIdx = Math.min(count - 1, Math.floor(progress * count));
 
-    if (this.projectsCounter) {
-      this.projectsCounter.textContent = `${String(activeIdx + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
-    }
-
-    for (let i = 0; i < cards.length; i++) {
-      cards[i].classList.toggle('is-centered', i === activeIdx);
+    if (activeIdx !== this.lastActiveProjIdx) {
+      this.lastActiveProjIdx = activeIdx;
+      if (this.projectsCounter) {
+        this.projectsCounter.textContent = `${String(activeIdx + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+      }
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle('is-centered', i === activeIdx);
+      }
     }
 
     const relTop = this.cache.projectsTop - y;

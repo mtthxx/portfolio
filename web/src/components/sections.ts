@@ -296,7 +296,6 @@ export function renderProjects(
                   class="glass-card h-project-card"
                   data-project-id="${esc(proj.id)}"
                   data-cluster-idx="${globalIdx % 5}"
-                  data-tilt
                   data-cursor="INSPECT"
                   style="--proj-accent: ${swatchColor};"
                 >

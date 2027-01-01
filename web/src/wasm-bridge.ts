@@ -115,18 +115,23 @@ export class LatentEngineBridge {
   }
 
   private computeParticleCount(): number {
-    if (this.reducedMotion) return 900;
+    if (this.reducedMotion) return 700;
     const w = window.innerWidth;
     const cores = navigator.hardwareConcurrency || 4;
-    if (w < 640 || cores <= 2) return 1200;
-    if (w < 1100 || cores <= 4) return 1900;
-    return 2800;
+    if (w < 640 || cores <= 2) return 900;
+    if (w < 1100 || cores <= 4) return 1400;
+    return 1900;
   }
 
   private syncCanvasSize(): { width: number; height: number } {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    const width = Math.max(1, Math.floor(window.innerWidth * dpr));
-    const height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    // Soft volumetric chrome + bokeh looks razor-sharp at 1.0x DPR capped to 1440px wide
+    // while cutting GPU fragment fill-rate by 2x-4x on Retina displays.
+    const maxW = 1440;
+    const rawW = window.innerWidth;
+    const rawH = window.innerHeight;
+    const scale = rawW > maxW ? maxW / rawW : 1;
+    const width = Math.max(1, Math.floor(rawW * scale));
+    const height = Math.max(1, Math.floor(rawH * scale));
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;

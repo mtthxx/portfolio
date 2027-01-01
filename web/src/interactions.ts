@@ -67,6 +67,27 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
     let rx = -100;
     let ry = -100;
     let visible = false;
+    let cursorRaf = 0;
+
+    const tickCursor = () => {
+      const dx = tx - rx;
+      const dy = ty - ry;
+      rx += dx * 0.22;
+      ry += dy * 0.22;
+      ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+      if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
+        cursorRaf = requestAnimationFrame(tickCursor);
+      } else {
+        rx = tx;
+        ry = ty;
+        ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+        cursorRaf = 0;
+      }
+    };
+
+    const wakeCursor = () => {
+      if (!cursorRaf) cursorRaf = requestAnimationFrame(tickCursor);
+    };
 
     window.addEventListener(
       'pointermove',
@@ -81,6 +102,7 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
           ring.classList.add('is-visible');
         }
         dot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+        wakeCursor();
 
         const cursorTarget = (e.target as HTMLElement | null)?.closest<HTMLElement>(
           '[data-cursor], a, button'
@@ -116,15 +138,11 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
       dot.classList.remove('is-visible');
       ring.classList.remove('is-visible');
       visible = false;
+      if (cursorRaf) {
+        cancelAnimationFrame(cursorRaf);
+        cursorRaf = 0;
+      }
     });
-
-    const tickCursor = () => {
-      rx += (tx - rx) * 0.18;
-      ry += (ty - ry) * 0.18;
-      ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-      requestAnimationFrame(tickCursor);
-    };
-    requestAnimationFrame(tickCursor);
   }
 
   // 3. Magnetic Button Pull ([data-magnetic])
@@ -147,29 +165,7 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
     { passive: true }
   );
 
-  // 4. 3D Perspective Card Tilt + Specular Glare ([data-tilt])
-  let activeTilt: HTMLElement | null = null;
-  document.addEventListener(
-    'pointermove',
-    (e) => {
-      const card = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tilt]');
-      if (activeTilt && activeTilt !== card) {
-        activeTilt.style.setProperty('--tilt-x', '0deg');
-        activeTilt.style.setProperty('--tilt-y', '0deg');
-        activeTilt = null;
-      }
-      if (!card) return;
-      activeTilt = card;
-      const r = card.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / Math.max(r.width, 1) - 0.5;
-      const ny = (e.clientY - r.top) / Math.max(r.height, 1) - 0.5;
-      card.style.setProperty('--tilt-x', `${(-ny * 7.5).toFixed(2)}deg`);
-      card.style.setProperty('--tilt-y', `${(nx * 8.5).toFixed(2)}deg`);
-    },
-    { passive: true }
-  );
-
-  // 5. Subtle audio hover feedback on major interactive cards & buttons
+  // 4. Subtle audio hover feedback on major interactive cards & buttons
   document.addEventListener('pointerenter', (e) => {
     const target = (e.target as HTMLElement | null)?.closest?.('.btn, .h-project-card, .icon-pill');
     if (target) sound.playHover();
