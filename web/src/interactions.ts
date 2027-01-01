@@ -13,7 +13,7 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(pointer: fine)').matches;
 
-  // 1. Monospace Glyph-Scramble Hover ([data-scramble])
+  // 1. Monospace Glyph-Scramble Hover ([data-scramble]) — width-locked to prevent layout shift
   document.addEventListener('pointerover', (e) => {
     if (reducedMotion) return;
     const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-scramble]');
@@ -22,6 +22,8 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
     const original = el.dataset.scrambleText ?? el.textContent ?? '';
     el.dataset.scrambleText = original;
     el.dataset.scrambling = '1';
+    el.style.display = 'inline-block';
+    el.style.minWidth = `${Math.ceil(el.getBoundingClientRect().width)}px`;
     sound.playHover();
 
     let frame = 0;
@@ -44,6 +46,7 @@ export function setupAwwwardsInteractions(sound: Soundscape): void {
         requestAnimationFrame(step);
       } else {
         el.textContent = original;
+        el.style.minWidth = '';
         el.dataset.scrambling = '0';
       }
     };

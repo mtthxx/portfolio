@@ -372,17 +372,37 @@ body.engine-ready .latent-canvas {
 }
 
 .nav-link {
-  padding: 5px 9px;
+  position: relative;
+  padding: 5px 10px;
   border-radius: var(--radius-pill);
   font-size: 0.78rem;
   font-weight: 500;
   color: var(--text-secondary);
+  white-space: nowrap;
   transition: color 0.2s ease, background 0.2s ease;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: var(--accent-primary);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.24s var(--ease-out-expo);
 }
 
 .nav-link:hover {
   color: var(--text-primary);
   background: var(--bg-pill);
+}
+
+.nav-link:hover::after {
+  transform: scaleX(1);
 }
 
 .nav-link.is-active {
