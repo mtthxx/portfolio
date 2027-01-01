@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amit Upadhyay — AI &amp; Data Science · Full-Stack Engineer</title>
+    <meta
+      name="description"
+      content="Amit Upadhyay — B.Tech in Artificial Intelligence & Data Science at IIIT Sri City. Machine Learning, Neural Networks, Next.js 15, TypeScript, and relational systems."
+    />
+    <meta name="theme-color" content="#050807" />
+    <meta property="og:title" content="Amit Upadhyay — AI &amp; Data Science" />
+    <meta
+      property="og:description"
+      content="Interactive curriculum vitae powered by a real-time Rust/WASM WebGPU raymarched liquid-chrome SDF engine."
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23050807'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2334D399' stroke-width='2.5' stroke-opacity='0.88'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23F5D08A'/%3E%3C/svg%3E"
+    />
+
+    <!-- Editorial serif + sculptural geometric sans + technical mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Zero-FOUC theme + repeat-visit boot bypass -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('latent-cv-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#F5F3EE' : '#050807');
+          if (
+            sessionStorage.getItem('latent-booted') === '1' ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ) {
+            document.documentElement.classList.add('skip-boot');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to curriculum vitae</a>
+
+    <!-- Cinematic Split-Curtain Calibration Boot Sequence -->
+    <div id="boot-curtain" class="boot-curtain" aria-hidden="true">
+      <div class="boot-half boot-half-top"></div>
+      <div class="boot-half boot-half-bottom"></div>
+      <div class="boot-center">
+        <div class="boot-meta-row">
+          <span class="boot-label" id="boot-status">BOOTING RUST / WASM · WGPU PIPELINE</span>
+          <button type="button" class="boot-skip" id="boot-skip">SKIP [ESC]</button>
+        </div>
+        <div class="boot-counter" id="boot-counter">000</div>
+        <div class="boot-bar">
+          <div class="boot-bar-fill" id="boot-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Fluid Magnetic Cursor (Desktop Fine Pointer Only) -->
+    <div id="cursor-dot" class="cursor-dot" aria-hidden="true"></div>
+    <div id="cursor-ring" class="cursor-ring" aria-hidden="true">
+      <span id="cursor-label" class="cursor-label"></span>
+    </div>
+
+    <!-- Instant CSS atmospheric backdrop (gracefully yields to Rust/WASM wgpu canvas) -->
+    <div id="ambient-fallback" class="ambient-fallback" aria-hidden="true"></div>
+
+    <!-- Real-time Rust/WASM wgpu Raymarched SDF + Particle Canvas -->
+    <canvas id="latent-canvas" class="latent-canvas" aria-hidden="true"></canvas>
+
+    <!-- Subtle editorial architectural grid overlay -->
+    <div class="grain-overlay" aria-hidden="true"></div>
+
+    <!-- Top Recruiter-First Sticky Command HUD -->
+    <header class="hud-header" id="hud-header">
+      <div class="hud-inner">
+        <a href="#hero" class="brand-pill" aria-label="Scroll to top" data-cursor="TOP">
+          <span class="brand-mark" id="brand-monogram">AU</span>
+          <span class="brand-name" id="brand-name" data-scramble>Amit Upadhyay</span>
+        </a>
+
+        <nav class="hud-nav" aria-label="Primary sections">
+          <a href="#experience" class="nav-link" data-scene-link="1" data-scramble>Experience</a>
+          <a href="#projects" class="nav-link" data-scene-link="2" data-scramble>Systems</a>
+          <a href="#skills" class="nav-link" data-scene-link="3" data-scramble>Stack</a>
+          <a href="#education" class="nav-link" data-scene-link="4" data-scramble>Education</a>
+          <a href="#feeds" class="nav-link" data-scene-link="5" data-scramble>Activity</a>
+          <a href="#contact" class="nav-link" data-scene-link="6" data-scramble>Contact</a>
+        </nav>
+
+        <div class="hud-actions">
+          <button
+            type="button"
+            class="icon-pill"
+            id="terminal-open"
+            title="Ask CV Interactive Terminal (/)"
+            data-cursor="ASK"
+          >
+            <span class="term-prompt-icon">&gt;_</span>
+            <span class="pill-label">Ask CV</span>
+          </button>
+
+          <button
+            type="button"
+            class="icon-pill sound-pill"
+            id="sound-toggle"
+            title="Toggle Procedural Web Audio Soundscape (M)"
+            aria-pressed="false"
+            data-cursor="AUDIO"
+          >
+            <span class="eq-bars" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="pill-label" id="sound-label">Off</span>
+          </button>
+
+          <button
+            type="button"
+            class="icon-pill"
+            id="quickscan-toggle"
+            title="Toggle Quick-Scan Recruiter View (Q)"
+            aria-pressed="false"
+            data-cursor="SCAN"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="8" y1="6" x2="21" y2="6" />
+              <line x1="8" y1="12" x2="21" y2="12" />
+              <line x1="8" y1="18" x2="21" y2="18" />
+              <line x1="3" y1="6" x2="3.01" y2="6" />
+              <line x1="3" y1="12" x2="3.01" y2="12" />
+              <line x1="3" y1="18" x2="3.01" y2="18" />
+            </svg>
+            <span class="pill-label">Quick-Scan</span>
+          </button>
+
+          <button
+            type="button"
+            class="icon-pill kbd-pill"
+            id="cmd-open"
+            title="Open Command Palette (⌘K)"
+            aria-label="Open command palette"
+          >
+            <kbd>⌘K</kbd>
+          </button>
+
+          <button
+            type="button"
+            class="icon-pill theme-toggle"
+            id="theme-toggle"
+            title="Switch Dark / Light Theme (T)"
+            aria-label="Toggle dark or light theme"
+            data-cursor="THEME"
+          >
+            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2" /><path d="M12 20v2" />
+              <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+              <path d="M2 12h2" /><path d="M20 12h2" />
+              <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+
+          <a
+            href="./resume.pdf"
+            download="Amit-Upadhyay-CV.pdf"
+            class="cta-pdf-mini"
+            id="header-pdf-btn"
+            data-magnetic
+            data-cursor="PDF"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>PDF CV</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Right-Edge Scene Scrubber Rail -->
+    <aside class="scene-rail" id="scene-rail" aria-label="Scroll scene navigation">
+      <div class="scene-rail-track">
+        <div class="scene-rail-progress" id="scene-rail-progress"></div>
+      </div>
+      <ol class="scene-rail-list" id="scene-rail-list"></ol>
+    </aside>
+
+    <!-- Bottom-Left Live Rust/WASM GPU Telemetry Pill -->
+    <div class="engine-hud" id="engine-hud" role="status" aria-live="polite">
+      <span class="engine-dot" id="engine-dot"></span>
+      <span class="engine-backend" id="engine-backend">BOOTING RUST/WASM</span>
+      <span class="engine-sep">·</span>
+      <span class="engine-fps" id="engine-fps">-- FPS</span>
+      <span class="engine-sep engine-hide-sm">·</span>
+      <span class="engine-scene engine-hide-sm" id="engine-scene">00 // LIQUID CORE</span>
+    </div>
+
+    <!-- Main Semantic CV Content -->
+    <main id="main-content" class="cv-shell">
+      <section id="hero" class="scene-section hero-section" data-scene="0" data-scene-label="LIQUID CORE"></section>
+      <section id="manifesto" class="manifesto-track" aria-label="Engineering manifesto"></section>
+      <section id="experience" class="scene-section" data-scene="1" data-scene-label="TWISTED HELIX"></section>
+      <section id="projects" class="projects-pinned-outer" data-scene="2" data-scene-label="CRYSTAL PRISM"></section>
+      <section id="skills" class="scene-section" data-scene="3" data-scene-label="GYROID LATTICE"></section>
+      <section id="education" class="scene-section" data-scene="4" data-scene-label="ASTROLABE RINGS"></section>
+      <section id="feeds" class="scene-section" data-scene="5" data-scene-label="SIGNAL STREAMS"></section>
+      <section id="contact" class="scene-section contact-section" data-scene="6" data-scene-label="FOCAL HORIZON"></section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer" id="site-footer"></footer>
+
+    <!-- Interactive Project Deep-Dive Drawer -->
+    <div class="drawer-backdrop" id="project-drawer-backdrop" hidden>
+      <aside
+        class="project-drawer"
+        id="project-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+      ></aside>
+    </div>
+
+    <!-- Interactive zsh-Style Ask My CV Terminal -->
+    <div class="terminal-backdrop" id="terminal-backdrop" hidden>
+      <div class="terminal-modal" role="dialog" aria-modal="true" aria-label="Interactive CV Terminal">
+        <div class="terminal-bar">
+          <div class="terminal-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="terminal-title" id="terminal-title">avery@latent — zsh — cv-query</span>
+          <button type="button" class="terminal-close" id="terminal-close" aria-label="Close terminal">ESC</button>
+        </div>
+        <div class="terminal-output" id="terminal-output"></div>
+        <div class="terminal-chips" id="terminal-chips"></div>
+        <form class="terminal-input-row" id="terminal-form">
+          <span class="terminal-prompt">❯</span>
+          <input
+            type="text"
+            id="terminal-input"
+            class="terminal-input"
+            placeholder="Ask anything about experience, Rust, GPU kernels, or type `help`..."
+            autocomplete="off"
+          />
+        </form>
+      </div>
+    </div>
+
+    <!-- Command Palette (⌘K) -->
+    <div class="cmd-backdrop" id="cmd-backdrop" hidden>
+      <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="cmd-input-row">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            id="cmd-input"
+            class="cmd-input"
+            placeholder="Jump to section, inspect project, open Ask-CV terminal, toggle theme..."
+            autocomplete="off"
+          />
+          <kbd class="cmd-esc">ESC</kbd>
+        </div>
+        <ul class="cmd-list" id="cmd-list" role="listbox"></ul>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

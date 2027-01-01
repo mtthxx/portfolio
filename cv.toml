@@ -1,0 +1,314 @@
+# =============================================================================
+# Amit Upadhyay — Single Source of Truth for Website + Auto-Synced PDF Resume
+# Run `npm run build:cv && npm run build:web` after editing this file.
+# =============================================================================
+
+[profile]
+name = "Amit Upadhyay"
+monogram = "AU"
+role = "B.Tech AI & Data Science · IIIT Sri City"
+headline = "Building practical AI systems and full-stack intelligent software."
+subheadline = "Second-year B.Tech student in Artificial Intelligence & Data Science at IIIT Sri City—combining neural networks, clean full-stack TypeScript/Next.js engineering, and reliable relational data systems."
+location = "Sri City, India"
+timezone = "IST (UTC+5:30)"
+availability = "Open to AI / ML & Full-Stack Internships"
+phone = "+91 8353987156"
+email = "amitupadhyay3364@gmail.com"
+website = ""
+booking_url = ""
+github_username = "mtthxx"
+github_url = "https://github.com/mtthxx"
+linkedin_url = "https://www.linkedin.com/in/amit-upadhyay-64645a384/"
+x_url = ""
+summary = "Second-year B.Tech student specializing in Artificial Intelligence and Data Science with a strong foundation in machine learning, neural networks, full-stack web development, and relational database systems. Focused on building practical, data-driven software and AI-assisted applications with clean engineering and measurable reliability."
+interests = [
+  "Deep Learning",
+  "Generative AI",
+  "Large Language Models",
+  "Machine Learning",
+  "Full-Stack AI Applications"
+]
+
+[[metrics]]
+value = "98.6%"
+label = "JEE Main Percentile"
+detail = "National engineering entrance"
+
+[[metrics]]
+value = "8.3/10"
+label = "B.Tech CGPA"
+detail = "AI & Data Science · IIIT Sri City"
+
+[[metrics]]
+value = "2"
+label = "Industry Internships"
+detail = "Bluestock FinTech · Sclaria AI/ML"
+
+[[metrics]]
+value = "27"
+label = "Passing Vitest Tests"
+detail = "Unit & E2E in RupeeSleuth"
+
+[[experience]]
+org = "Bluestock™"
+role = "Data Analyst Intern"
+location = "Remote"
+period = "Dec 2026 — Present"
+tag = "FinTech · Internship"
+summary = "Collaborating remotely with the Bluestock FinTech team on hands-on financial data analysis and structured reporting workflows."
+highlights = [
+  "Analyzing market and financial datasets in a fast-paced FinTech environment alongside product and leadership teams.",
+  "Building clean Python and SQL data cleaning, validation, and visualization pipelines to support decision-making."
+]
+stack = ["Python", "SQL", "Data Analysis", "FinTech", "Visualization"]
+
+[[experience]]
+org = "Sclaria"
+role = "AI/ML Intern"
+location = "Remote"
+period = "Nov 2026 — Dec 2026"
+tag = "AI / ML · Internship"
+summary = "Completed a remote project-based AI/ML internship delivering hands-on machine learning workflows with the Sclaria engineering team."
+highlights = [
+  "Executed end-to-end project-based AI/ML tasks covering data preprocessing, model experimentation, and evaluation.",
+  "Collaborated with mentors on structured engineering briefs and earned the Sclaria Certificate of Completion."
+]
+stack = ["Python", "Machine Learning", "Neural Networks", "TensorFlow", "NumPy"]
+
+[[experience]]
+org = "TEDxIIIT Sri City"
+role = "Speaker and Program Curator"
+location = "Sri City · Hybrid"
+period = "Oct 2025 — Mar 2026"
+tag = "Leadership & Curation"
+summary = "Curated speakers, shaped talk narratives, and coordinated event programming for IIIT Sri City's flagship TEDx conference."
+highlights = [
+  "Identified, reached out to, and onboarded speakers across technology, research, and entrepreneurship domains.",
+  "Collaborated with speakers on talk structure, rehearsal feedback, and cohesive end-to-end stage programming."
+]
+stack = ["Program Curation", "Speaker Outreach", "Editorial Review", "Event Operations"]
+
+[[projects]]
+id = "rupeesleuth"
+title = "RupeeSleuth"
+subtitle = "Local-First Personal Expense Tracker for Indian UPI & Bank Data"
+category = "Full-Stack & AI"
+year = "2026"
+venue = "Local-First Web App · Next.js 15"
+metric = "27 Passing Vitest Tests"
+featured = true
+cluster_hue = 156
+summary = "Local-first expense intelligence engine parsing multi-bank CSVs, Google Pay Takeout, and debit SMS alerts with 12-digit UTR deduplication and 3-stage categorization."
+overview = "Managing Indian personal finance across multiple banks and UPI apps is messy and fragmented. RupeeSleuth runs local-first on SQLite and Drizzle ORM to ingest heterogeneous bank statements and SMS alerts cleanly, auto-categorize transactions with user-learned rules plus optional Gemini/OpenAI fallback, and forecast monthly spend."
+architecture = [
+  "Parsers for HDFC, ICICI, SBI, Axis, and Kotak CSVs, Google Pay Takeout (HTML/JSON/CSV), and bank debit SMS alerts with 12-digit UTR-based deduplication.",
+  "3-stage categorization pipeline combining merchant rules, persistent user-learned vpa_mappings (1-click fixes retroactively update past entries), and an offline pattern engine with optional Gemini/OpenAI inference.",
+  "14-day weighted monthly spend forecaster, subscription cycle & anomaly detection, interactive Recharts dashboards, and a 'What-If' budget simulator."
+]
+results = [
+  "27 passing Vitest unit and end-to-end tests ensuring ingestion and categorization reliability.",
+  "Zero cloud lock-in with local-first SQLite + Drizzle ORM storage and Zod schema validation.",
+  "1-click VPA rule learning that immediately reconciles historical transactions."
+]
+tags = ["Next.js 15", "React 19", "TypeScript", "SQLite", "Drizzle ORM", "Vitest", "Recharts", "Tailwind CSS"]
+code_url = "https://github.com/mtthxx/rupeesleuth"
+demo_url = ""
+
+[[projects]]
+id = "smartinterview"
+title = "SmartInterview"
+subtitle = "AI-Powered Interview Platform with Live Transcription & Monitoring"
+category = "AI Applications"
+year = "2026"
+venue = "Full-Stack Web Application"
+metric = "Live Transcription + Net Graph"
+featured = true
+cluster_hue = 174
+summary = "Structured interview practice and hiring platform featuring real-time live transcription, connectivity anomaly monitoring, and pre-interview hardware calibration."
+overview = "Remote technical interviews suffer from unstructured notes, dropped connections, and misconfigured audio/video setups. SmartInterview supports both candidates and interviewers with structured interview sessions, job postings, live transcript capture, and real-time network & sensor diagnostics."
+architecture = [
+  "Dual-role full-stack platform supporting structured interview practice workflows and job postings for candidates and interviewers.",
+  "Real-time live transcription pipeline capturing and structuring interview conversations as they happen.",
+  "Network graph monitoring to visualize connection stability and detect suspicious interruptions, paired with pre-interview device, screen, and sensor calibration checks."
+]
+results = [
+  "End-to-end pre-interview calibration catches camera, mic, screen, and sensor issues before sessions begin.",
+  "Live structured transcripts eliminate manual note-taking during technical rounds."
+]
+tags = ["Full-Stack", "Live Transcription", "AI Platform", "Network Monitoring", "TypeScript"]
+code_url = ""
+demo_url = ""
+
+[[projects]]
+id = "stock-price-mlp"
+title = "Stock Price Prediction"
+subtitle = "Neural Network & Multilayer Perceptron (MLP) Modeling"
+category = "Machine Learning"
+year = "2025"
+venue = "AI / ML Coursework Project"
+metric = "MLP Neural Network Eval"
+featured = false
+cluster_hue = 138
+summary = "Neural network modeling project exploring Multilayer Perceptrons (MLPs) for financial time-series stock price prediction across train/validation splits."
+overview = "Built as an applied machine learning coursework project investigating how Multilayer Perceptron architectures learn non-linear patterns in historical equity data and generalize across validation horizons."
+architecture = [
+  "Designed and trained Multilayer Perceptron (MLP) models in Python using NumPy / TensorFlow / Keras workflows.",
+  "Structured feature preprocessing and chronological train/validation splits for objective predictive evaluation."
+]
+results = [
+  "Evaluated model convergence, loss curves, and generalization across multiple hidden-layer configurations.",
+  "Built reusable experimentation scripts for benchmarking neural network hyperparameters."
+]
+tags = ["Python", "Neural Networks", "MLPs", "TensorFlow", "NumPy"]
+code_url = "https://github.com/mtthxx/yes-bank-stock-price-prediction"
+demo_url = ""
+
+[[projects]]
+id = "smart-shopping-dbms"
+title = "Smart Shopping Application"
+subtitle = "Normalized Relational Database Retail System"
+category = "Database Systems"
+year = "2025"
+venue = "DBMS Coursework Project"
+metric = "Normalized MySQL Schema"
+featured = false
+cluster_hue = 42
+summary = "Database-backed retail shopping application grounded in normalized relational schema design, integrity constraints, and optimized SQL query workflows."
+overview = "Designed and implemented a complete retail shopping backend to apply relational database theory—normalization, foreign-key integrity, and structured SQL querying—to inventory, cart, and order management."
+architecture = [
+  "Normalized MySQL relational schema modeling products, inventory, customers, orders, and transactions cleanly.",
+  "Structured SQL queries and data-management operations enforcing consistency across practical retail workflows."
+]
+results = [
+  "Eliminated data redundancy through principled schema normalization and relational constraints.",
+  "Delivered reliable query execution for catalog search, checkout, and order tracking."
+]
+tags = ["MySQL", "SQL", "Relational Design", "Normalization", "DBMS"]
+code_url = ""
+demo_url = ""
+
+[[skills]]
+group = "Languages"
+description = "Core programming and query languages for ML, systems, and web."
+items = [
+  { name = "Python", tier = "core" },
+  { name = "TypeScript", tier = "core" },
+  { name = "SQL", tier = "core" },
+  { name = "Java", tier = "strong" },
+  { name = "C", tier = "strong" }
+]
+
+[[skills]]
+group = "Web & Databases"
+description = "Modern full-stack TypeScript frameworks and relational storage."
+items = [
+  { name = "Next.js 15", tier = "core" },
+  { name = "React 19", tier = "core" },
+  { name = "Tailwind CSS", tier = "core" },
+  { name = "SQLite", tier = "core" },
+  { name = "Drizzle ORM", tier = "core" },
+  { name = "MySQL", tier = "strong" },
+  { name = "Zod", tier = "strong" }
+]
+
+[[skills]]
+group = "AI / ML & Data"
+description = "Foundational machine learning, neural networks, and scientific computing."
+items = [
+  { name = "Supervised & Unsupervised Learning", tier = "core" },
+  { name = "Neural Networks", tier = "core" },
+  { name = "TensorFlow", tier = "core" },
+  { name = "Keras", tier = "strong" },
+  { name = "NumPy", tier = "core" },
+  { name = "MATLAB", tier = "strong" }
+]
+
+[[skills]]
+group = "Tools & Testing"
+description = "Version control, automated testing, and data visualization."
+items = [
+  { name = "Git & GitHub", tier = "core" },
+  { name = "Vitest", tier = "core" },
+  { name = "Recharts", tier = "strong" },
+  { name = "VS Code", tier = "strong" }
+]
+
+[[education]]
+institution = "Indian Institute of Information Technology, Sri City (IIIT Sri City)"
+degree = "B.Tech in Artificial Intelligence & Data Science"
+period = "Expected 2029"
+location = "Sri City, Andhra Pradesh"
+focus = "CGPA: 8.3 / 10 · Core focus in Machine Learning, Neural Networks, DBMS & Full-Stack Engineering"
+honors = "JEE Main: 98.6 Percentile · Class XII: 86.4% · Class X: 90.6%"
+
+[[awards]]
+title = "Machine Learning Specialization"
+issuer = "Stanford University & DeepLearning.AI (Andrew Ng), Coursera"
+year = "Certification"
+detail = "Supervised ML, advanced learning algorithms, neural networks, and recommender/RL foundations."
+
+[[awards]]
+title = "Crash Course on Python"
+issuer = "Google, Coursera"
+year = "Certification"
+detail = "Python programming fundamentals, data structures, and automation scripting."
+
+[[awards]]
+title = "Google Cloud Skills Development"
+issuer = "Google Developer Groups (GDG)"
+year = "Certification"
+detail = "Completed 10 hands-on cloud engineering and deployment labs."
+
+[[awards]]
+title = "JEE Main — 98.6 Percentile"
+issuer = "National Testing Agency (NTA)"
+year = "Academic Merit"
+detail = "Top 1.4% nationwide among engineering entrance candidates."
+
+[feeds]
+github_live = true
+
+[[feeds.github_repos]]
+name = "rupeesleuth"
+description = "Local-first Indian UPI & bank statement expense tracker with smart categorization, monthly forecasting, subscription tracking, and a What-If budget simulator."
+language = "TypeScript"
+stars = 0
+updated = "2026-12-07"
+url = "https://github.com/mtthxx/rupeesleuth"
+
+[[feeds.github_repos]]
+name = "yes-bank-stock-price-prediction"
+description = "Yes Bank Stock Closing Price Prediction: EDA, Hypothesis Testing, Regularized ML Regression & Insights PPT."
+language = "Jupyter Notebook"
+stars = 0
+updated = "2026-12-09"
+url = "https://github.com/mtthxx/yes-bank-stock-price-prediction"
+
+[[feeds.github_repos]]
+name = "Bit-N-Build"
+description = "Full-stack TypeScript hackathon & engineering build on GitHub."
+language = "TypeScript"
+stars = 0
+updated = "2026-09-26"
+url = "https://github.com/mtthxx/Bit-N-Build"
+
+[[feeds.releases]]
+version = "Interest 01"
+repo = "Deep Learning & LLMs"
+date = "Active Focus"
+summary = "Exploring neural network architectures, generative AI systems, and practical LLM-assisted pipelines."
+url = "#projects"
+
+[[feeds.releases]]
+version = "Interest 02"
+repo = "Full-Stack AI Applications"
+date = "Active Focus"
+summary = "Combining Next.js 15, TypeScript, and local-first relational databases with reliable AI inference."
+url = "#projects"
+
+[[feeds.releases]]
+version = "Certs"
+repo = "Stanford / Google / GDG"
+date = "Verified"
+summary = "Machine Learning Specialization (Andrew Ng), Google Python, and 10 hands-on Google Cloud GDG labs."
+url = "#education"

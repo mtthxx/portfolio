@@ -1,0 +1,14 @@
+{
+  "name": "latent-cv-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "description": "State-of-the-art AI/ML CV website powered by a Rust/WASM wgpu latent-space engine and single-source cv.toml pipeline.",
+  "scripts": {
+    "build:cv": "node web/scripts/build-cv.mjs",
+    "build:wasm": "PATH=\"/opt/homebrew/opt/rustup/bin:$PATH\" wasm-pack build engine --target web --release --out-dir ../web/src/wasm-pkg",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:cv && npm run build:wasm && npm run build:web",
+    "dev": "npm run build:cv && npm --prefix web run dev",
+    "preview": "npm --prefix web run preview"
+  }
+}

@@ -1,0 +1,36 @@
+[package]
+name = "latent-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Real-time Rust/WASM wgpu latent-space neural manifold renderer"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+console_error_panic_hook = "0.1"
+bytemuck = { version = "1.21", features = ["derive"] }
+glam = "0.29"
+wgpu = { version = "24.0", default-features = false, features = ["webgpu", "webgl", "wgsl"] }
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+  "Window",
+  "Document",
+  "HtmlCanvasElement",
+  "Element",
+  "console",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
