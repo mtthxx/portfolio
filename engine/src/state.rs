@@ -303,11 +303,11 @@ impl SimulationState {
             let rotated = global_rot * pos;
             pos = lerp_vec3(pos, rotated, rot_blend) + drift;
 
-            // Music-reactive radial breathing & rhythmic harmonic ripple
-            if energy_fx > 0.005 || bass_fx > 0.005 {
-                let radial_kick = 1.0 + bass_fx * 0.13 + beat_fx * 0.08;
-                let music_wave = (t * 5.2 + p.seed * 14.0).sin() * energy_fx * 0.055;
-                pos = pos * radial_kick + Vec3::new(0.0, music_wave, music_wave * 0.5);
+            // Music-reactive radial burst & rhythmic harmonic ripple
+            if energy_fx > 0.005 || bass_fx > 0.005 || beat_fx > 0.005 {
+                let radial_kick = 1.0 + bass_fx * 0.28 + beat_fx * 0.24;
+                let music_wave = (t * 6.5 + p.seed * 16.0).sin() * (energy_fx * 0.11 + beat_fx * 0.10);
+                pos = pos * radial_kick + Vec3::new(music_wave * 0.45, music_wave, music_wave * 0.55);
             }
 
             // Scene 2 (Projects): Hover cluster expansion & foreground lift
@@ -381,9 +381,9 @@ impl SimulationState {
                 _ => 0.34,
             };
 
-            let alpha = (role_alpha * pulse * readability_calm * cluster_dim + ptr_energy * 0.30 + cluster_boost * 0.24 + beat_fx * 0.16)
+            let alpha = (role_alpha * pulse * readability_calm * cluster_dim + ptr_energy * 0.30 + cluster_boost * 0.24 + beat_fx * 0.28 + bass_fx * 0.18)
                 .clamp(0.08, 0.98);
-            let size = p.base_size * (1.0 + ptr_energy * 0.55 + cluster_boost * 0.42 + bass_fx * 0.38 + beat_fx * 0.24);
+            let size = p.base_size * (1.0 + ptr_energy * 0.55 + cluster_boost * 0.42 + bass_fx * 0.95 + beat_fx * 0.85);
 
             self.instances[i] = ParticleInstance {
                 pos_size: [pos.x, pos.y, pos.z, size],
@@ -425,8 +425,8 @@ impl SimulationState {
             };
 
             let base_alpha = if theme < 0.5 { 0.34 } else { 0.36 };
-            let alpha = (dist_fade * affinity_w * (base_alpha + boost * 0.26 + energy_fx * 0.18) * (1.0 - in_edu * 0.35))
-                .clamp(0.0, 0.72);
+            let alpha = (dist_fade * affinity_w * (base_alpha + boost * 0.26 + energy_fx * 0.24 + beat_fx * 0.26) * (1.0 - in_edu * 0.35))
+                .clamp(0.0, 0.82);
             if alpha < 0.015 {
                 continue;
             }

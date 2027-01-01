@@ -2341,6 +2341,11 @@ html[data-theme='light'] .audio-dock {
   accent-color: var(--accent-primary);
 }
 
+.audio-dock.is-dragover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-glow), 0 24px 60px -16px rgba(0, 0, 0, 0.72);
+}
+
 .audio-embed-slot {
   margin-top: 2px;
   border-radius: 10px;
@@ -2348,6 +2353,25 @@ html[data-theme='light'] .audio-dock {
   border: 1px solid var(--border-subtle);
   background: #121212;
   min-height: 120px;
+}
+
+.audio-embed-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: rgba(242, 247, 244, 0.68);
+  background: #0a120f;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.audio-embed-foot a {
+  color: #34d399;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* --------------------------------------------------------------------------

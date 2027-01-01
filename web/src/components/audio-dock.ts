@@ -29,6 +29,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   const urlInput = document.getElementById('audio-url-input') as HTMLInputElement | null;
   const fileInput = document.getElementById('audio-file-input') as HTMLInputElement | null;
   const synthBtn = document.getElementById('audio-synth-btn') as HTMLButtonElement | null;
+  const micBtn = document.getElementById('audio-mic-btn') as HTMLButtonElement | null;
   const playPauseBtn = document.getElementById('audio-playpause-btn') as HTMLButtonElement | null;
   const stopBtn = document.getElementById('audio-stop-btn') as HTMLButtonElement | null;
   const tapBtn = document.getElementById('audio-tap-btn') as HTMLButtonElement | null;
@@ -57,15 +58,34 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     const active = sound.isEnabled();
     const mode = sound.getMode();
     if (playPauseBtn) {
-      playPauseBtn.textContent = mode === 'embed' ? (active ? 'Pause Pulse' : 'Resume Pulse') : active ? 'Pause' : 'Play';
+      playPauseBtn.textContent =
+        mode === 'embed' ? (active ? 'Pause Pulse' : 'Resume Pulse') : active ? 'Pause' : 'Play';
     }
     if (synthBtn) {
       synthBtn.classList.toggle('is-active', mode === 'synth' && active);
+    }
+    if (micBtn) {
+      micBtn.classList.toggle('is-active', mode === 'mic' && active);
     }
     if (bpmBadge) {
       bpmBadge.textContent = `${sound.getBpm()} BPM`;
     }
     opts.onStateChange();
+  };
+
+  const handleLocalFile = async (file: File) => {
+    clearEmbed();
+    hasAutoLoadedEmbed = true;
+    setStatus(`Decoding ${file.name} for live FFT…`);
+    try {
+      await sound.playLocalFile(file);
+      setStatus(`LIVE FFT BEAT SYNC · ${file.name}`);
+      showToast(`Live FFT beat sync active: ${file.name}`);
+    } catch {
+      setStatus('Could not decode that audio file. Try .mp3, .wav, or .m4a.');
+      showToast('Failed to decode audio file');
+    }
+    syncButtons();
   };
 
   const loadLink = async (raw: string, persist = true, silent = false) => {
@@ -85,17 +105,17 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
       clearEmbed();
       setStatus(`Loading ${parsed.label}…`);
       try {
-        const res = await sound.playDirectUrl(parsed.directUrl, parsed.label, false);
+        const res = await sound.playDirectUrl(parsed.directUrl, parsed.label);
         setStatus(
           res.fft
-            ? `Live FFT Beat Sync · ${parsed.label}`
-            : `Playing (${parsed.label}) · Rhythm Pulse (CORS restricted FFT)`
+            ? `LIVE FFT BEAT SYNC · ${parsed.label}`
+            : `Playing ${parsed.label} · Rhythm Pulse (CORS restricted FFT)`
         );
         if (!silent) {
-          showToast(res.fft ? `Beat-reactive audio active: ${parsed.label}` : `Playing ${parsed.label}`);
+          showToast(res.fft ? `Live FFT active: ${parsed.label}` : `Playing ${parsed.label}`);
         }
       } catch {
-        setStatus('Could not stream that URL. Try a direct .mp3 or drop a local audio file.');
+        setStatus('Could not stream that URL. Drop a local .mp3/.wav file for guaranteed FFT.');
         if (!silent) showToast('Could not play that direct URL');
       }
       syncButtons();
@@ -121,17 +141,20 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
       iframe.title = `${parsed.label} player`;
       embedSlot.appendChild(iframe);
 
+      // Helpful fallback bar below embed for external open / mic sync tip
+      const foot = document.createElement('div');
+      foot.className = 'audio-embed-foot';
+      foot.innerHTML = `<span>Embed blank? Use Chrome/Safari or Mic Beat Sync</span><a href="${parsed.rawUrl}" target="_blank" rel="noopener noreferrer">Open ↗</a>`;
+      embedSlot.appendChild(foot);
+
       embedSlot.hidden = false;
       sound.activateEmbedMode(parsed.label);
-      setStatus(
-        `${parsed.label} loaded — press ▶ inside player below · Tap BPM (${sound.getBpm()})`
-      );
+      setStatus(`${parsed.label} — press ▶ below · Tap BPM or use Mic Sync`);
       if (!silent) {
-        showToast(`${parsed.label} ready — press ▶ inside the player`);
+        showToast(`${parsed.label} loaded — press ▶ inside the player`);
       }
       syncButtons();
 
-      // Enrich status with real Spotify track/playlist title asynchronously
       if (parsed.kind === 'spotify') {
         const title = await fetchSpotifyTitle(parsed.rawUrl);
         if (title && sound.getMode() === 'embed') {
@@ -141,7 +164,6 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     }
   };
 
-  // Pre-fill saved link or cv.toml default link
   const initialUrl = (() => {
     try {
       return localStorage.getItem(STORAGE_KEY) || opts.defaultUrl || '';
@@ -161,21 +183,26 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     void loadLink(urlInput.value, true, false);
   });
 
-  // Local audio file picker (.mp3 / .wav / .m4a / .ogg) -> guaranteed real-time FFT!
-  fileInput?.addEventListener('change', async () => {
+  // File picker (.mp3 / .wav / .m4a / .ogg)
+  fileInput?.addEventListener('change', () => {
     const file = fileInput.files?.[0];
-    if (!file) return;
-    clearEmbed();
-    hasAutoLoadedEmbed = true;
-    const blobUrl = URL.createObjectURL(file);
-    try {
-      await sound.playDirectUrl(blobUrl, file.name, true);
-      setStatus(`Live FFT Beat Sync · ${file.name}`);
-      showToast(`Live FFT beat sync active: ${file.name}`);
-    } catch {
-      setStatus('Could not decode that audio file.');
-    }
-    syncButtons();
+    if (file) void handleLocalFile(file);
+    fileInput.value = '';
+  });
+
+  // Drag & drop audio file directly onto the Audio Dock
+  dock?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dock.classList.add('is-dragover');
+  });
+  dock?.addEventListener('dragleave', () => {
+    dock.classList.remove('is-dragover');
+  });
+  dock?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dock.classList.remove('is-dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) void handleLocalFile(file);
   });
 
   synthBtn?.addEventListener('click', () => {
@@ -186,8 +213,28 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
       setStatus('Ambient synth paused');
     } else {
       sound.startSynth();
-      setStatus('Live FFT Beat Sync · Ambient Synth Groove');
+      setStatus('LIVE FFT BEAT SYNC · Ambient Synth Groove');
       showToast('Ambient Synth beat reactivity active');
+    }
+    syncButtons();
+  });
+
+  micBtn?.addEventListener('click', async () => {
+    hasAutoLoadedEmbed = true;
+    if (sound.getMode() === 'mic' && sound.isEnabled()) {
+      sound.pause();
+      setStatus('Mic beat sync stopped');
+      syncButtons();
+      return;
+    }
+    try {
+      setStatus('Requesting local mic access for live beat sync…');
+      await sound.startMicSync();
+      setStatus('LIVE MIC BEAT SYNC · Play Spotify/YouTube on speakers!');
+      showToast('Listening to live beats locally (never recorded)');
+    } catch {
+      setStatus('Mic permission denied. Upload an .mp3/.wav file for direct FFT sync.');
+      showToast('Mic access unavailable');
     }
     syncButtons();
   });
@@ -200,7 +247,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
         return;
       }
       sound.startSynth();
-      setStatus('Live FFT Beat Sync · Ambient Synth Groove');
+      setStatus('LIVE FFT BEAT SYNC · Ambient Synth Groove');
     } else if (sound.isEnabled()) {
       sound.pause();
       setStatus(sound.getMode() === 'embed' ? 'Visual beat pulse paused' : 'Audio paused');
@@ -214,7 +261,7 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   stopBtn?.addEventListener('click', () => {
     clearEmbed();
     sound.stopAll();
-    setStatus('Off — drop a Spotify, YouTube, SoundCloud, or .mp3 link');
+    setStatus('Off — drop a local .mp3/.wav, Spotify/YouTube link, or use Mic Sync');
     syncButtons();
   });
 
@@ -237,7 +284,6 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
     dock.setAttribute('aria-hidden', 'false');
     toggleBtn?.setAttribute('aria-expanded', 'true');
 
-    // Auto-mount default/saved Spotify/YouTube embed the first time user opens Music dock
     if (!hasAutoLoadedEmbed && sound.getMode() === 'off' && urlInput?.value.trim()) {
       const parsed = parseMusicLink(urlInput.value);
       if (parsed && parsed.kind !== 'direct') {
@@ -250,7 +296,6 @@ export function setupAudioDock(sound: Soundscape, opts: AudioDockOptions) {
   const close = () => {
     if (!dock) return;
     isDockOpen = false;
-    // Keep dock mounted (visibility/opacity only) so Spotify/YouTube keeps playing in background!
     dock.classList.remove('is-open');
     dock.setAttribute('aria-hidden', 'true');
     toggleBtn?.setAttribute('aria-expanded', 'false');

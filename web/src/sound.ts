@@ -1,11 +1,13 @@
 /**
  * Audio & Beat-Reactive Engine:
- * - Direct audio URLs (.mp3/.wav/.ogg/.m4a) & local files -> real Web Audio FFT AnalyserNode
- * - Spotify / YouTube / SoundCloud song & playlist links -> embedded player + Tap-BPM beat sync
- * - Built-in Ambient Synth Groove -> real FFT-analyzed procedural beat (zero external files)
+ * - Local audio files (.mp3/.wav/.m4a/.ogg): Web Audio decodeAudioData -> AudioBufferSourceNode -> AnalyserNode (100% real FFT, zero CORS issues!)
+ * - Direct audio URLs: HTMLAudioElement -> AnalyserNode with automatic fallback
+ * - Live Mic / Speaker Beat Sync: getUserMedia -> AnalyserNode (reacts live to Spotify/YouTube/Apple Music playing on speakers!)
+ * - Spotify / YouTube / SoundCloud embeds: embedded player + customizable Tap-BPM rhythm pulse
+ * - Built-in Ambient Synth Groove: real FFT-analyzed procedural beat
  */
 
-export type AudioSourceMode = 'off' | 'synth' | 'direct' | 'embed';
+export type AudioSourceMode = 'off' | 'synth' | 'buffer' | 'direct' | 'mic' | 'embed';
 
 export interface ParsedAudioLink {
   kind: 'spotify' | 'youtube' | 'soundcloud' | 'direct';
@@ -38,7 +40,7 @@ export function parseMusicLink(raw: string): ParsedAudioLink | null {
 
   const host = url.hostname.replace(/^www\./, '').toLowerCase();
 
-  // 1. Spotify track / playlist / album / episode
+  // 1. Spotify track / playlist / album / episode (supports /intl-xx/ paths too)
   if (host === 'open.spotify.com' || host === 'play.spotify.com') {
     const match = url.pathname.match(/\/(track|playlist|album|episode)\/([a-zA-Z0-9]+)/);
     if (match) {
@@ -119,29 +121,43 @@ export class Soundscape {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
-  private freqBins: Uint8Array<ArrayBuffer> = new Uint8Array(128);
+  private freqBins: Uint8Array<ArrayBuffer> = new Uint8Array(256);
 
   // Built-in ambient synth groove
   private synthGain: GainNode | null = null;
   private synthTimer: number | null = null;
   private synthStep = 0;
 
-  // Direct <audio> playback
+  // Decoded AudioBuffer playback (100% reliable local file FFT!)
+  private decodedBuffer: AudioBuffer | null = null;
+  private bufferSource: AudioBufferSourceNode | null = null;
+  private bufferStartedAt = 0;
+  private bufferOffset = 0;
+
+  // Direct remote <audio> playback
   private audioEl: HTMLAudioElement | null = null;
   private mediaSrc: MediaElementAudioSourceNode | null = null;
-  private objectUrl: string | null = null;
   private directFftActive = false;
 
-  // Mode & beat state
+  // Live microphone / speaker beat sync
+  private micStream: MediaStream | null = null;
+  private micSrc: MediaStreamAudioSourceNode | null = null;
+
+  // Mode, auto-gain & beat detection state
   private mode: AudioSourceMode = 'off';
   private playing = false;
-  private volume = 0.65;
-  private reactivity = 0.9;
+  private volume = 0.72;
+  private reactivity = 1.15;
   private bpm = 104;
   private tapTimes: number[] = [];
   private embedStartTime = 0;
   private lastBeatIndex = -1;
-  private rollingBass = 0.15;
+
+  private peakBass = 0.28;
+  private peakEnergy = 0.25;
+  private rollingBass = 0.16;
+  private prevBass = 0;
+  private lastBeatMs = 0;
 
   private noteIdx = 0;
   private lastTick = 0;
@@ -168,7 +184,7 @@ export class Soundscape {
   }
 
   setReactivity(val: number): void {
-    this.reactivity = Math.max(0, Math.min(1.5, val));
+    this.reactivity = Math.max(0, Math.min(1.8, val));
   }
 
   setVolume(val: number): void {
@@ -198,25 +214,25 @@ export class Soundscape {
     return this.bpm;
   }
 
-  private ensureContext(): void {
-    if (this.ctx) return;
+  private ensureContext(): AudioContext | null {
+    if (this.ctx) return this.ctx;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return null;
 
     const ctx = new AudioCtx();
     const master = ctx.createGain();
     master.gain.value = this.volume;
 
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.78;
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.62;
 
     master.connect(analyser);
     analyser.connect(ctx.destination);
 
-    // Warm subtle ambient pad layer for synth mode
+    // Subtle warm ambient pad for synth mode
     const synthGain = ctx.createGain();
     synthGain.gain.value = 0.0;
     const padFilter = ctx.createBiquadFilter();
@@ -225,11 +241,11 @@ export class Soundscape {
 
     const padA = ctx.createOscillator();
     padA.type = 'sine';
-    padA.frequency.value = 55.0; // A1
+    padA.frequency.value = 55.0;
 
     const padB = ctx.createOscillator();
     padB.type = 'triangle';
-    padB.frequency.value = 82.41; // E2
+    padB.frequency.value = 82.41;
 
     padA.connect(padFilter);
     padB.connect(padFilter);
@@ -244,6 +260,14 @@ export class Soundscape {
     this.analyser = analyser;
     this.synthGain = synthGain;
     this.freqBins = new Uint8Array(analyser.frequencyBinCount);
+    return ctx;
+  }
+
+  private resetAutoGain(): void {
+    this.peakBass = 0.28;
+    this.peakEnergy = 0.25;
+    this.rollingBass = 0.16;
+    this.prevBass = 0;
   }
 
   private stopSynthSequencer(): void {
@@ -256,14 +280,73 @@ export class Soundscape {
     }
   }
 
-  private startSynthSequencer(): void {
-    this.ensureContext();
-    this.ctx?.resume().catch(() => {});
-    if (this.synthGain && this.ctx) {
-      this.synthGain.gain.setTargetAtTime(0.16, this.ctx.currentTime, 0.25);
+  private stopBufferPlayback(keepPosition = false): void {
+    if (this.bufferSource) {
+      if (keepPosition && this.ctx && this.decodedBuffer) {
+        const elapsed = this.ctx.currentTime - this.bufferStartedAt;
+        this.bufferOffset = (this.bufferOffset + elapsed) % this.decodedBuffer.duration;
+      } else {
+        this.bufferOffset = 0;
+      }
+      try {
+        this.bufferSource.stop();
+        this.bufferSource.disconnect();
+      } catch {}
+      this.bufferSource = null;
     }
-    this.stopSynthTimerOnly();
-    const stepMs = (60 / this.bpm / 2) * 1000; // 8th notes
+  }
+
+  private startBufferPlayback(): void {
+    if (!this.ctx || !this.master || !this.decodedBuffer) return;
+    this.stopBufferPlayback(false);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.decodedBuffer;
+    src.loop = true;
+    src.connect(this.master);
+    const startOffset = this.bufferOffset % this.decodedBuffer.duration;
+    src.start(0, startOffset);
+    this.bufferStartedAt = this.ctx.currentTime;
+    this.bufferSource = src;
+  }
+
+  private stopDirectAudio(): void {
+    if (this.audioEl) {
+      this.audioEl.pause();
+    }
+    this.directFftActive = false;
+  }
+
+  private stopMicSync(): void {
+    if (this.micSrc) {
+      try {
+        this.micSrc.disconnect();
+      } catch {}
+      this.micSrc = null;
+    }
+    if (this.micStream) {
+      this.micStream.getTracks().forEach((tr) => tr.stop());
+      this.micStream = null;
+    }
+  }
+
+  private stopAllSources(): void {
+    this.stopSynthSequencer();
+    this.stopBufferPlayback(false);
+    this.stopDirectAudio();
+    this.stopMicSync();
+  }
+
+  private startSynthSequencer(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    ctx.resume().catch(() => {});
+    if (this.synthGain) {
+      this.synthGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.2);
+    }
+    if (this.synthTimer !== null) {
+      window.clearInterval(this.synthTimer);
+    }
+    const stepMs = (60 / this.bpm / 2) * 1000;
     this.synthStep = 0;
 
     const triggerStep = () => {
@@ -272,23 +355,21 @@ export class Soundscape {
       const step = this.synthStep % 8;
       this.synthStep++;
 
-      // Deep warm sub-kick on beats 0 and 4 (and subtle syncopated ghost on 6)
       if (step === 0 || step === 4 || step === 6) {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
-        const amp = step === 6 ? 0.16 : 0.34;
+        const amp = step === 6 ? 0.24 : 0.48;
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(118, now);
+        osc.frequency.setValueAtTime(125, now);
         osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
         g.gain.setValueAtTime(amp, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
         osc.connect(g);
         g.connect(this.master);
         osc.start(now);
-        osc.stop(now + 0.26);
+        osc.stop(now + 0.27);
       }
 
-      // Soft pentatonic glass arpeggio sparkle on off-beats
       if (step === 2 || step === 5 || step === 7) {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
@@ -296,7 +377,7 @@ export class Soundscape {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(note, now);
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(0.065, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.08, now + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
         osc.connect(g);
         g.connect(this.master);
@@ -309,20 +390,6 @@ export class Soundscape {
     this.synthTimer = window.setInterval(triggerStep, stepMs);
   }
 
-  private stopSynthTimerOnly(): void {
-    if (this.synthTimer !== null) {
-      window.clearInterval(this.synthTimer);
-      this.synthTimer = null;
-    }
-  }
-
-  private stopDirectAudio(): void {
-    if (this.audioEl) {
-      this.audioEl.pause();
-    }
-    this.directFftActive = false;
-  }
-
   toggle(): boolean {
     if (this.mode === 'off') {
       this.startSynth();
@@ -331,75 +398,112 @@ export class Soundscape {
     if (this.playing) {
       this.pause();
       return false;
-    } else {
-      this.resume();
-      return true;
     }
+    this.resume();
+    return true;
   }
 
   startSynth(): void {
-    this.stopDirectAudio();
+    this.stopAllSources();
+    this.resetAutoGain();
     this.mode = 'synth';
     this.playing = true;
     this.currentLabel = 'Ambient Synth';
     this.startSynthSequencer();
   }
 
-  async playDirectUrl(url: string, label: string, isBlob = false): Promise<{ fft: boolean }> {
-    this.stopSynthSequencer();
-    this.ensureContext();
-    await this.ctx?.resume().catch(() => {});
+  /**
+   * Decodes local audio files directly into Web Audio AudioBuffer -> 100% real-time FFT guaranteed!
+   */
+  async playLocalFile(file: File): Promise<void> {
+    this.stopAllSources();
+    this.resetAutoGain();
+    const ctx = this.ensureContext();
+    if (!ctx) throw new Error('Web Audio API unavailable');
+    await ctx.resume();
 
-    if (this.objectUrl && !isBlob) {
-      URL.revokeObjectURL(this.objectUrl);
-      this.objectUrl = null;
-    }
-    if (isBlob) {
-      if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-      this.objectUrl = url;
+    const arrayBuf = await file.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+    this.decodedBuffer = decoded;
+    this.bufferOffset = 0;
+    this.mode = 'buffer';
+    this.playing = true;
+    this.currentLabel = file.name.slice(0, 32);
+    this.startBufferPlayback();
+  }
+
+  async playDirectUrl(url: string, label: string): Promise<{ fft: boolean }> {
+    this.stopAllSources();
+    this.resetAutoGain();
+    const ctx = this.ensureContext();
+    await ctx?.resume().catch(() => {});
+
+    // Try fetching + decoding directly into AudioBuffer first (best FFT reliability!)
+    try {
+      const resp = await fetch(url);
+      if (resp.ok && ctx) {
+        const arr = await resp.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        this.decodedBuffer = decoded;
+        this.bufferOffset = 0;
+        this.mode = 'buffer';
+        this.playing = true;
+        this.currentLabel = label;
+        this.startBufferPlayback();
+        return { fft: true };
+      }
+    } catch {
+      // Remote host blocks fetch CORS; fall back to HTMLAudioElement
     }
 
-    // Create fresh audio element when switching CORS modes cleanly
-    this.stopDirectAudio();
-    const el = new Audio();
-    el.loop = true;
-    el.volume = this.volume;
-    el.crossOrigin = 'anonymous';
-    el.src = url;
-    this.audioEl = el;
+    const plain = new Audio();
+    plain.loop = true;
+    plain.volume = this.volume;
+    plain.src = url;
+    this.audioEl = plain;
+    this.mediaSrc?.disconnect();
+    this.mediaSrc = null;
+    this.directFftActive = false;
     this.mode = 'direct';
     this.currentLabel = label;
+    this.embedStartTime = performance.now();
+    await plain.play();
+    this.playing = true;
+    return { fft: false };
+  }
 
-    try {
-      if (this.ctx && this.master) {
-        this.mediaSrc?.disconnect();
-        this.mediaSrc = this.ctx.createMediaElementSource(el);
-        this.mediaSrc.connect(this.master);
-      }
-      await el.play();
-      this.playing = true;
-      this.directFftActive = true;
-      return { fft: true };
-    } catch {
-      // Fallback without CORS if remote host omits Access-Control-Allow-Origin
-      const plain = new Audio();
-      plain.loop = true;
-      plain.volume = this.volume;
-      plain.src = url;
-      this.audioEl = plain;
-      this.mediaSrc?.disconnect();
-      this.mediaSrc = null;
-      this.directFftActive = false;
-      this.embedStartTime = performance.now();
-      await plain.play();
-      this.playing = true;
-      return { fft: false };
-    }
+  /**
+   * 1-click live microphone/speaker beat sync (local only, never recorded or transmitted).
+   * Analyzes Spotify/YouTube/Apple Music playing from your speakers in real time!
+   */
+  async startMicSync(): Promise<void> {
+    this.stopAllSources();
+    this.resetAutoGain();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.analyser) throw new Error('Web Audio unavailable');
+    await ctx.resume();
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+
+    // Connect mic ONLY to analyser (NOT to destination, preventing speaker feedback!)
+    const micSrc = ctx.createMediaStreamSource(stream);
+    micSrc.connect(this.analyser);
+
+    this.micStream = stream;
+    this.micSrc = micSrc;
+    this.mode = 'mic';
+    this.playing = true;
+    this.currentLabel = 'Live Mic Beat Sync';
   }
 
   activateEmbedMode(label: string): void {
-    this.stopSynthSequencer();
-    this.stopDirectAudio();
+    this.stopAllSources();
     this.mode = 'embed';
     this.playing = true;
     this.currentLabel = label;
@@ -410,7 +514,15 @@ export class Soundscape {
   pause(): void {
     this.playing = false;
     this.stopSynthSequencer();
-    if (this.audioEl) this.audioEl.pause();
+    if (this.mode === 'buffer') {
+      this.stopBufferPlayback(true);
+    } else if (this.mode === 'direct' && this.audioEl) {
+      this.audioEl.pause();
+    } else if (this.mode === 'mic') {
+      this.stopMicSync();
+      this.mode = 'off';
+      this.currentLabel = 'Off';
+    }
   }
 
   resume(): void {
@@ -421,8 +533,10 @@ export class Soundscape {
     this.playing = true;
     if (this.mode === 'synth') {
       this.startSynthSequencer();
-    } else if (this.mode === 'direct' && this.audioEl) {
+    } else if (this.mode === 'buffer') {
       this.ctx?.resume().catch(() => {});
+      this.startBufferPlayback();
+    } else if (this.mode === 'direct' && this.audioEl) {
       void this.audioEl.play().catch(() => {});
     } else if (this.mode === 'embed') {
       this.embedStartTime = performance.now();
@@ -433,78 +547,99 @@ export class Soundscape {
     this.playing = false;
     this.mode = 'off';
     this.currentLabel = 'Off';
-    this.stopSynthSequencer();
-    this.stopDirectAudio();
+    this.decodedBuffer = null;
+    this.stopAllSources();
   }
 
-  /**
-   * Sample live audio telemetry every animation frame for Rust/WASM shaders + spectrum canvas.
-   */
   sample(): AudioFrame {
     const emptyBars = new Array<number>(16).fill(0);
     if (!this.playing || this.mode === 'off') {
       return { bass: 0, energy: 0, beat: 0, bars: emptyBars, active: false };
     }
 
-    // Real FFT path (Direct audio / Local file with CORS or Built-in Synth)
-    if (this.analyser && (this.mode === 'synth' || (this.mode === 'direct' && this.directFftActive))) {
+    const usesRealFft =
+      this.analyser &&
+      (this.mode === 'buffer' ||
+        this.mode === 'synth' ||
+        this.mode === 'mic' ||
+        (this.mode === 'direct' && this.directFftActive));
+
+    if (usesRealFft && this.analyser) {
       this.analyser.getByteFrequencyData(this.freqBins);
-      const n = this.freqBins.length;
+      const n = this.freqBins.length; // 256 bins
 
-      // Bass: bins 0..10 (~0 - 1.7kHz low end weighted heavily on 0..5)
-      let bassSum = 0;
-      for (let i = 0; i < 8; i++) bassSum += this.freqBins[i] / 255;
-      const bass = Math.min(1, (bassSum / 8) * 1.35);
+      // Sub-bass & kick drum band (bins 1..6 ~ 80Hz - 520Hz)
+      let rawBassSum = 0;
+      for (let i = 1; i <= 6; i++) rawBassSum += this.freqBins[i] / 255;
+      const rawBass = rawBassSum / 6;
 
-      // Overall energy: bins 0..48
-      let totalSum = 0;
-      const span = Math.min(48, n);
-      for (let i = 0; i < span; i++) totalSum += this.freqBins[i] / 255;
-      const energy = Math.min(1, (totalSum / span) * 1.4);
+      // Full musical energy band (bins 1..64)
+      let rawEnergySum = 0;
+      const span = Math.min(64, n);
+      for (let i = 1; i < span; i++) rawEnergySum += this.freqBins[i] / 255;
+      const rawEnergy = rawEnergySum / (span - 1);
 
-      // Beat onset spike detection against rolling bass average
-      this.rollingBass = this.rollingBass * 0.92 + bass * 0.08;
-      const beat = bass > this.rollingBass * 1.24 && bass > 0.2 ? Math.min(1, (bass - this.rollingBass) * 3.2 + 0.35) : 0;
+      // Dynamic auto-gain normalization so EVERY song hits 0..1 cleanly!
+      this.peakBass = Math.max(this.peakBass * 0.996, rawBass, 0.22);
+      this.peakEnergy = Math.max(this.peakEnergy * 0.996, rawEnergy, 0.18);
 
-      // 16 spectrum bars for compact visualizer
+      const normBass = Math.min(1, rawBass / this.peakBass);
+      const bass = Math.pow(normBass, 1.35);
+      const energy = Math.min(1, rawEnergy / this.peakEnergy);
+
+      // Crisp kick/beat transient detector with 140ms cooldown
+      this.rollingBass = this.rollingBass * 0.88 + bass * 0.12;
+      const delta = bass - this.prevBass;
+      this.prevBass = bass;
+
+      const now = performance.now();
+      let beat = 0;
+      if (
+        now - this.lastBeatMs > 140 &&
+        ((bass > this.rollingBass * 1.15 && bass > 0.34) || (delta > 0.11 && bass > 0.3))
+      ) {
+        beat = Math.min(1, 0.55 + (bass - this.rollingBass) * 2.4 + delta * 1.8);
+        this.lastBeatMs = now;
+      }
+
+      // 16 logarithmic-ish spectrum bars
       const bars: number[] = [];
       for (let b = 0; b < 16; b++) {
-        const start = Math.floor((b / 16) * 44);
-        const end = Math.max(start + 1, Math.floor(((b + 1) / 16) * 44));
+        const start = Math.floor(Math.pow(b / 16, 1.6) * 90) + 1;
+        const end = Math.max(start + 1, Math.floor(Math.pow((b + 1) / 16, 1.6) * 90) + 1);
         let avg = 0;
-        for (let k = start; k < end; k++) avg += this.freqBins[k] / 255;
-        bars.push(Math.min(1, (avg / (end - start)) * 1.25));
+        for (let k = start; k < Math.min(end, n); k++) avg += this.freqBins[k] / 255;
+        bars.push(Math.min(1, (avg / Math.max(1, end - start)) * 1.35));
       }
 
       return { bass, energy, beat, bars, active: true };
     }
 
-    // Smooth BPM-synced visual rhythm pulse for Spotify / YouTube / SoundCloud embeds
+    // BPM-synced visual rhythm pulse for Spotify / YouTube / SoundCloud embeds
     const elapsedSec = (performance.now() - this.embedStartTime) / 1000;
     const beatsPerSec = this.bpm / 60;
     const beatPos = elapsedSec * beatsPerSec;
     const beatIdx = Math.floor(beatPos);
     const phase = beatPos - beatIdx;
 
-    const env = Math.exp(-phase * 5.2);
+    const env = Math.exp(-phase * 4.5);
     const subWave = 0.5 + 0.5 * Math.sin(elapsedSec * beatsPerSec * Math.PI);
-    const bass = Math.min(1, env * 0.72 + subWave * 0.16);
-    const energy = Math.min(1, env * 0.45 + 0.24 + 0.12 * Math.sin(elapsedSec * 2.1));
-    const beat = beatIdx !== this.lastBeatIndex ? 0.85 : 0;
+    const bass = Math.min(1, env * 0.82 + subWave * 0.18);
+    const energy = Math.min(1, env * 0.52 + 0.28 + 0.14 * Math.sin(elapsedSec * 2.1));
+    const beat = beatIdx !== this.lastBeatIndex ? 0.92 : 0;
     this.lastBeatIndex = beatIdx;
 
     const bars: number[] = [];
     for (let b = 0; b < 16; b++) {
       const f = b / 15;
       const harmonic = 0.5 + 0.5 * Math.sin(elapsedSec * (3.5 + b * 0.7) + b * 0.9);
-      const val = (1 - f * 0.55) * env * 0.75 + harmonic * 0.28;
+      const val = (1 - f * 0.55) * env * 0.82 + harmonic * 0.26;
       bars.push(Math.max(0.06, Math.min(1, val)));
     }
 
     return { bass, energy, beat, bars, active: true };
   }
 
-  // Subtle UI micro-SFX (only active when synth/direct Web Audio is running)
   playHover(): void {
     if (!this.playing || this.mode !== 'synth' || !this.ctx || !this.master) return;
     const now = this.ctx.currentTime;

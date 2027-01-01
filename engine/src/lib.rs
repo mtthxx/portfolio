@@ -92,14 +92,14 @@ impl LatentEngine {
         self.sim.reduced_motion = reduced;
     }
 
-    /// Real-time music beat telemetry (bass 0..1, overall energy 0..1, transient beat pulse 0..1, reactivity 0..1.5)
+    /// Real-time music beat telemetry (bass 0..1, overall energy 0..1, transient beat pulse 0..1, reactivity 0..1.8)
     pub fn set_audio_levels(&mut self, bass: f32, energy: f32, beat: f32, reactivity: f32) {
         self.sim.audio_bass_target = bass.clamp(0.0, 1.0);
         self.sim.audio_energy_target = energy.clamp(0.0, 1.0);
         if beat > self.sim.audio_beat_target {
             self.sim.audio_beat_target = beat.clamp(0.0, 1.0);
         }
-        self.sim.audio_reactivity = reactivity.clamp(0.0, 1.5);
+        self.sim.audio_reactivity = reactivity.clamp(0.0, 1.8);
     }
 
     pub fn render_frame(&mut self, dt_seconds: f32) {
