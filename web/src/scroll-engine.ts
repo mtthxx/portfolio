@@ -49,7 +49,9 @@ export class ScrollChoreographer {
   private lastActiveProjIdx = -1;
   private lastProjTx = -99999;
   private lastProjProg = -1;
+  private lastActiveExpIdx = -1;
   private lastStackScales: number[] = [];
+  private lastStackDims: number[] = [];
 
   private cache: CachedLayout = {
     vh: 900,
@@ -98,9 +100,20 @@ export class ScrollChoreographer {
     this.manifestoPctEl = document.getElementById('manifesto-pct');
 
     this.expCards = Array.from(document.querySelectorAll<HTMLElement>('.stack-card'));
-    const expTops = this.expCards.map((c) => c.offsetTop);
     const expHeights = this.expCards.map((c) => Math.max(c.offsetHeight, 1));
+    // Measure natural document top of each card using the wrap container (immune to sticky offset drift)
+    const expWrap = document.querySelector<HTMLElement>('.stack-cards-wrap');
+    const wrapDocTop = expWrap ? expWrap.getBoundingClientRect().top + window.scrollY : 0;
+    const expGap = 32;
+    const expTops: number[] = [];
+    let cursorTop = wrapDocTop;
+    for (let i = 0; i < this.expCards.length; i++) {
+      expTops.push(cursorTop);
+      cursorTop += expHeights[i] + expGap;
+    }
     this.lastStackScales = this.expCards.map(() => -1);
+    this.lastStackDims = this.expCards.map(() => -1);
+    this.lastActiveExpIdx = -1;
 
     const projects = document.getElementById('projects');
     this.projectsTrack = document.getElementById('projects-h-track');
@@ -231,36 +244,52 @@ export class ScrollChoreographer {
   private updateExperienceStack(y: number, quickScan: boolean): void {
     const cards = this.expCards;
     if (cards.length === 0) return;
+
     if (quickScan || this.cache.vw <= 900) {
       for (let i = 0; i < cards.length; i++) {
-        if (this.lastStackScales[i] !== 1) {
+        if (this.lastStackScales[i] !== 1 || this.lastStackDims[i] !== 0) {
           this.lastStackScales[i] = 1;
+          this.lastStackDims[i] = 0;
           cards[i].style.setProperty('--stack-scale', '1');
           cards[i].style.setProperty('--stack-dim', '0');
+          cards[i].classList.remove('is-active');
         }
       }
+      this.lastActiveExpIdx = -1;
       return;
     }
 
-    for (let i = 0; i < cards.length; i++) {
-      let scale = 1;
-      let dim = 0;
-      if (i < cards.length - 1) {
-        const stickyY = 88 + i * 26;
-        const nextStickyY = 88 + (i + 1) * 26;
-        const cardBottom =
-          Math.max(this.cache.expTops[i] - y, stickyY) + this.cache.expHeights[i];
-        const nextTop = Math.max(this.cache.expTops[i + 1] - y, nextStickyY);
-        const overlap = Math.max(
-          0,
-          Math.min(1, (cardBottom - nextTop) / Math.max(this.cache.expHeights[i] * 0.72, 1))
-        );
-        scale = Math.round((1 - overlap * 0.055) * 1000) / 1000;
-        dim = Math.round(overlap * 34) / 100;
-      }
+    // Highlight the card whose center is closest to the viewport reading focus line (~48% down)
+    const focusLine = this.cache.vh * 0.48;
+    let activeIdx = 0;
+    let minDist = Infinity;
 
-      if (this.lastStackScales[i] !== scale) {
+    for (let i = 0; i < cards.length; i++) {
+      const stickyY = 88 + i * 26;
+      const visualTop = Math.max(this.cache.expTops[i] - y, stickyY);
+      const visualCenter = visualTop + this.cache.expHeights[i] * 0.5;
+      const dist = Math.abs(visualCenter - focusLine);
+      if (dist < minDist) {
+        minDist = dist;
+        activeIdx = i;
+      }
+    }
+
+    if (activeIdx !== this.lastActiveExpIdx) {
+      this.lastActiveExpIdx = activeIdx;
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle('is-active', i === activeIdx);
+      }
+    }
+
+    for (let i = 0; i < cards.length; i++) {
+      const isFocused = i === activeIdx;
+      const scale = isFocused ? 1 : 0.985;
+      const dim = isFocused ? 0 : 0.34;
+
+      if (this.lastStackScales[i] !== scale || this.lastStackDims[i] !== dim) {
         this.lastStackScales[i] = scale;
+        this.lastStackDims[i] = dim;
         cards[i].style.setProperty('--stack-scale', scale.toFixed(3));
         cards[i].style.setProperty('--stack-dim', dim.toFixed(2));
       }

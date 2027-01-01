@@ -1187,6 +1187,15 @@ html[data-theme='light'] .btn-primary:hover {
   transform: scale(var(--stack-scale, 1));
   will-change: transform;
   background: var(--bg-elevated-strong);
+  transition:
+    transform 0.35s var(--ease-out-expo),
+    border-color 0.28s ease,
+    box-shadow 0.32s ease;
+}
+
+.stack-card.is-active {
+  border-color: var(--accent-border);
+  box-shadow: 0 24px 60px -24px var(--accent-glow), inset 0 1px 0 var(--specular-top);
 }
 
 .stack-card::after {
@@ -1194,8 +1203,8 @@ html[data-theme='light'] .btn-primary:hover {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: rgba(5, 6, 10, var(--stack-dim, 0));
-  transition: background 0.12s linear;
+  background: rgba(5, 8, 7, var(--stack-dim, 0));
+  transition: background 0.28s ease;
 }
 
 html[data-theme='light'] .stack-card::after {
