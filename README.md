@@ -23,7 +23,7 @@ Built to balance **editorial spatial aesthetics** with **sub-second recruiter us
   - **Quick-Scan Mode (`Q`)**: Collapses spatial animations into a high-density scannable executive sheet.
   - **Interactive `zsh` Ask-CV Terminal (`/`)**: Query projects, stack, experience, and contact info locally from `cv.toml` with zero API keys.
   - **Command Palette (`⌘K` / `Ctrl+K`)**: Instant keyboard navigation across sections, project deep-dives, theme, audio, and PDF download.
-  - **Procedural Web Audio Soundscape (`M`)**: Muted by default; optional zero-asset synthesized audio feedback using the Web Audio API.
+  - **Music & Beat-Reactive Audio Dock (`M` / Top Bar `Music`)**: Drop any **Spotify** track/playlist, **YouTube** video/playlist, **SoundCloud** URL, direct `.mp3`/`.wav` URL, or local audio file—or use the built-in **Ambient Synth Groove**. Direct audio & synth run through a real Web Audio `AnalyserNode` (FFT bass/energy/beat onset detection) driving the 3D raymarched sculpture & 2,800 particles in real time; embeds pair with a live **`Tap BPM`** tempo lock and reactivity slider. Optional default URL can be set in `cv.toml` under `[audio]`.
   - **Live GitHub Sync**: Displays verified repository snapshots immediately and refreshes live non-fork repositories from the GitHub API on demand.
 
 ---

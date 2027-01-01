@@ -312,3 +312,8 @@ repo = "Stanford / Google / GDG"
 date = "Verified"
 summary = "Machine Learning Specialization (Andrew Ng), Google Python, and 10 hands-on Google Cloud GDG labs."
 url = "#education"
+
+# Optional default song or playlist link for the beat-reactive Audio Dock
+# Supports Spotify track/playlist, YouTube video/playlist, SoundCloud, or direct .mp3/.wav URLs
+[audio]
+default_url = ""

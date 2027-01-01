@@ -20,6 +20,7 @@ import {
   showToast,
 } from './components/overlays';
 import { setupAskCvTerminal } from './components/terminal';
+import { setupAudioDock } from './components/audio-dock';
 import { refreshLiveFeeds } from './feeds-client';
 import { LatentEngineBridge } from './wasm-bridge';
 import { Soundscape } from './sound';
@@ -106,21 +107,30 @@ function bootstrap(): void {
   }
   injectPersonJsonLd();
 
-  // 2. Audio Soundscape (muted by default, 1-click toggle)
+  // 2. Audio & Beat-Reactive Music Dock
   const sound = new Soundscape();
   const soundBtn = document.getElementById('sound-toggle');
   const soundLabel = document.getElementById('sound-label');
+
+  const syncAudioHud = () => {
+    const active = sound.isEnabled();
+    soundBtn?.classList.toggle('is-active', active);
+    if (soundLabel) {
+      soundLabel.textContent = active ? 'Live' : 'Music';
+    }
+  };
+
+  const audioDock = setupAudioDock(sound, {
+    defaultUrl: CV_DATA.audio?.default_url,
+    onStateChange: syncAudioHud,
+  });
+
   const toggleSound = (): boolean => {
     const on = sound.toggle();
-    soundBtn?.setAttribute('aria-pressed', String(on));
-    soundBtn?.classList.toggle('is-active', on);
-    if (soundLabel) soundLabel.textContent = on ? 'On' : 'Off';
-    showToast(on ? 'Procedural Web Audio enabled' : 'Audio muted');
+    syncAudioHud();
+    showToast(on ? `Beat-reactive audio: ${sound.getLabel()}` : 'Audio paused');
     return on;
   };
-  soundBtn?.addEventListener('click', () => {
-    toggleSound();
-  });
 
   // 3. Render semantic CV sections immediately (instant FCP)
   const drawer = createProjectDrawer();
@@ -422,13 +432,27 @@ function bootstrap(): void {
   let wasmBootPromise = Promise.resolve();
   if (canvas) {
     const initialThemeMix = getCurrentTheme() === 'light' ? 1.0 : 0.0;
-    engineBridge = new LatentEngineBridge(canvas, initialThemeMix, (tel) => {
-      if (hudBackend) hudBackend.textContent = tel.backend;
-      if (hudFps) {
-        hudFps.textContent = `${tel.fps} FPS · ${(tel.particles / 1000).toFixed(1)}k`;
+    engineBridge = new LatentEngineBridge(
+      canvas,
+      initialThemeMix,
+      (tel) => {
+        if (hudBackend) hudBackend.textContent = tel.backend;
+        if (hudFps) {
+          hudFps.textContent = `${tel.fps} FPS · ${(tel.particles / 1000).toFixed(1)}k`;
+        }
+        if (hudDot) hudDot.classList.toggle('is-fallback', tel.isFallback);
+      },
+      () => {
+        const frame = sound.sample();
+        engineBridge?.setAudioLevels(
+          frame.bass,
+          frame.energy,
+          frame.beat,
+          sound.getReactivity()
+        );
+        audioDock.drawSpectrum(frame.bars);
       }
-      if (hudDot) hudDot.classList.toggle('is-fallback', tel.isFallback);
-    });
+    );
 
     wasmBootPromise = new Promise<void>((resolve) => {
       requestAnimationFrame(() => {

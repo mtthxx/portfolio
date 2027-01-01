@@ -173,6 +173,9 @@ export interface CvData {
     github_repos: GithubRepoSnapshot[];
     releases: ReleaseItemSnapshot[];
   };
+  audio?: {
+    default_url?: string;
+  };
   meta: {
     generatedAt: string;
     source: string;
