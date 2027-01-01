@@ -23,7 +23,6 @@ interface WasmLatentEngine {
   set_pointer(ndc_x: number, ndc_y: number, active: boolean): void;
   set_cluster_focus(cluster_idx: number): void;
   set_reduced_motion(reduced: boolean): void;
-  set_audio_levels(bass: number, energy: number, beat: number, reactivity: number): void;
   render_frame(dt_seconds: number): void;
 }
 
@@ -103,18 +102,15 @@ export class LatentEngineBridge {
   private clusterFocus = -1;
   private reducedMotion = false;
   private onTelemetry: (t: EngineTelemetry) => void;
-  private onBeforeRender?: () => void;
 
   constructor(
     canvas: HTMLCanvasElement,
     initialThemeMix: number,
-    onTelemetry: (t: EngineTelemetry) => void,
-    onBeforeRender?: () => void
+    onTelemetry: (t: EngineTelemetry) => void
   ) {
     this.canvas = canvas;
     this.themeMix = initialThemeMix;
     this.onTelemetry = onTelemetry;
-    this.onBeforeRender = onBeforeRender;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
@@ -234,15 +230,9 @@ export class LatentEngineBridge {
     this.wasmEngine?.set_cluster_focus(clusterIdx);
   }
 
-  setAudioLevels(bass: number, energy: number, beat: number, reactivity: number): void {
-    this.wasmEngine?.set_audio_levels(bass, energy, beat, reactivity);
-  }
-
   private loop = (now: number): void => {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
-
-    this.onBeforeRender?.();
 
     if (this.wasmEngine) {
       this.wasmEngine.render_frame(dt);

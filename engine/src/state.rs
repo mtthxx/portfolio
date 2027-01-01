@@ -7,14 +7,12 @@ use crate::manifold::{build_manifold, ManifoldGeometry, CLUSTER_COUNT, SCENE_COU
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct GlobalsUniform {
     pub view_proj: [[f32; 4]; 4],
-    /// x: time, y: theme_mix (0=dark, 1=light), z: aspect, w: scroll_scene (0..6)
+    /// x: time, y: theme_mix (0=dark, 1=light), z: aspect, w: scroll_norm (0..1)
     pub params0: [f32; 4],
     /// x: pointer_x, y: pointer_y, z: viewport_w, w: viewport_h
     pub params1: [f32; 4],
-    /// x: accent_r, y: accent_g, z: accent_b, w: scroll_velocity
+    /// x: accent_r, y: accent_g, z: accent_b, w: intensity
     pub accent: [f32; 4],
-    /// x: audio_bass (0..1), y: audio_energy (0..1), z: beat_pulse (0..1), w: reactivity (0..1.5)
-    pub audio: [f32; 4],
 }
 
 #[repr(C)]
@@ -85,13 +83,6 @@ pub struct SimulationState {
     pub pointer_active_smooth: f32,
     pub cluster_focus_target: i32,
     pub cluster_weights: [f32; CLUSTER_COUNT],
-    pub audio_bass_target: f32,
-    pub audio_bass_smooth: f32,
-    pub audio_energy_target: f32,
-    pub audio_energy_smooth: f32,
-    pub audio_beat_target: f32,
-    pub audio_beat_smooth: f32,
-    pub audio_reactivity: f32,
     pub reduced_motion: bool,
 }
 
@@ -124,7 +115,6 @@ impl SimulationState {
                 params0: [0.0, 0.0, 1.0, 0.0],
                 params1: [0.0, 0.0, width.max(1) as f32, height.max(1) as f32],
                 accent: [0.20, 0.84, 0.60, 0.0],
-                audio: [0.0, 0.0, 0.0, 0.85],
             },
             geometry,
             time: 0.0,
@@ -142,13 +132,6 @@ impl SimulationState {
             pointer_active_smooth: 0.0,
             cluster_focus_target: -1,
             cluster_weights: [0.0; CLUSTER_COUNT],
-            audio_bass_target: 0.0,
-            audio_bass_smooth: 0.0,
-            audio_energy_target: 0.0,
-            audio_energy_smooth: 0.0,
-            audio_beat_target: 0.0,
-            audio_beat_smooth: 0.0,
-            audio_reactivity: 0.85,
             reduced_motion: false,
         }
     }
@@ -171,21 +154,6 @@ impl SimulationState {
         self.pointer_smooth += (self.pointer_target - self.pointer_smooth) * ptr_k;
         self.pointer_active_smooth +=
             (self.pointer_active_target - self.pointer_active_smooth) * ptr_k;
-
-        // Pro audio envelope: fast attack on beat kicks, silky exponential release
-        let bass_rate = if self.audio_bass_target > self.audio_bass_smooth { 26.0 } else { 8.0 };
-        let energy_rate = if self.audio_energy_target > self.audio_energy_smooth { 18.0 } else { 6.5 };
-        let beat_rate = if self.audio_beat_target > self.audio_beat_smooth { 32.0 } else { 7.0 };
-
-        self.audio_bass_smooth += (self.audio_bass_target - self.audio_bass_smooth) * (1.0 - (-bass_rate * dt).exp());
-        self.audio_energy_smooth += (self.audio_energy_target - self.audio_energy_smooth) * (1.0 - (-energy_rate * dt).exp());
-        self.audio_beat_smooth += (self.audio_beat_target - self.audio_beat_smooth) * (1.0 - (-beat_rate * dt).exp());
-        self.audio_beat_target *= (-9.0 * dt).exp();
-
-        let react = if self.reduced_motion { 0.0 } else { self.audio_reactivity };
-        let bass_fx = self.audio_bass_smooth * react;
-        let energy_fx = self.audio_energy_smooth * react;
-        let beat_fx = self.audio_beat_smooth * react;
 
         let mut any_cluster_focus = 0.0_f32;
         for c in 0..CLUSTER_COUNT {
@@ -303,13 +271,6 @@ impl SimulationState {
             let rotated = global_rot * pos;
             pos = lerp_vec3(pos, rotated, rot_blend) + drift;
 
-            // Music-reactive radial burst & rhythmic harmonic ripple
-            if energy_fx > 0.005 || bass_fx > 0.005 || beat_fx > 0.005 {
-                let radial_kick = 1.0 + bass_fx * 0.28 + beat_fx * 0.24;
-                let music_wave = (t * 6.5 + p.seed * 16.0).sin() * (energy_fx * 0.11 + beat_fx * 0.10);
-                pos = pos * radial_kick + Vec3::new(music_wave * 0.45, music_wave, music_wave * 0.55);
-            }
-
             // Scene 2 (Projects): Hover cluster expansion & foreground lift
             let mut cluster_boost = 0.0_f32;
             let mut cluster_dim = 1.0_f32;
@@ -381,9 +342,9 @@ impl SimulationState {
                 _ => 0.34,
             };
 
-            let alpha = (role_alpha * pulse * readability_calm * cluster_dim + ptr_energy * 0.30 + cluster_boost * 0.24 + beat_fx * 0.28 + bass_fx * 0.18)
+            let alpha = (role_alpha * pulse * readability_calm * cluster_dim + ptr_energy * 0.30 + cluster_boost * 0.24)
                 .clamp(0.08, 0.98);
-            let size = p.base_size * (1.0 + ptr_energy * 0.55 + cluster_boost * 0.42 + bass_fx * 0.95 + beat_fx * 0.85);
+            let size = p.base_size * (1.0 + ptr_energy * 0.55 + cluster_boost * 0.42);
 
             self.instances[i] = ParticleInstance {
                 pos_size: [pos.x, pos.y, pos.z, size],
@@ -425,8 +386,8 @@ impl SimulationState {
             };
 
             let base_alpha = if theme < 0.5 { 0.34 } else { 0.36 };
-            let alpha = (dist_fade * affinity_w * (base_alpha + boost * 0.26 + energy_fx * 0.24 + beat_fx * 0.26) * (1.0 - in_edu * 0.35))
-                .clamp(0.0, 0.82);
+            let alpha = (dist_fade * affinity_w * (base_alpha + boost * 0.26) * (1.0 - in_edu * 0.35))
+                .clamp(0.0, 0.68);
             if alpha < 0.015 {
                 continue;
             }
@@ -473,12 +434,6 @@ impl SimulationState {
                 active_accent.y,
                 active_accent.z,
                 self.scroll_vel_smooth.clamp(-1.0, 1.0),
-            ],
-            audio: [
-                bass_fx.clamp(0.0, 1.5),
-                energy_fx.clamp(0.0, 1.5),
-                beat_fx.clamp(0.0, 1.5),
-                react,
             ],
         };
     }

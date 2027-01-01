@@ -9,8 +9,6 @@ struct Globals {
     params1: vec4<f32>,
     // x: accent_r, y: accent_g, z: accent_b, w: intensity
     accent: vec4<f32>,
-    // x: bass, y: energy, z: beat_pulse, w: reactivity
-    audio: vec4<f32>,
 };
 
 @group(0) @binding(0)

@@ -5,7 +5,6 @@ struct Globals {
     params0: vec4<f32>,
     params1: vec4<f32>,
     accent: vec4<f32>,
-    audio: vec4<f32>,
 };
 
 @group(0) @binding(0)
